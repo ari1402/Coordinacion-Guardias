@@ -101,6 +101,17 @@ export function useActivity(max = 400) {
   return { activity: data, loading, error };
 }
 
+/** Cambios de guardias de un mes (los ve todo el grupo), lo más reciente primero. */
+export function useMonthGuardiasActivity(month: string) {
+  const { data, loading } = useCollection<ActivityEntry>(
+    'activity',
+    [where('entity', '==', 'guardias'), where('month', '==', month)],
+    [month],
+  );
+  const sorted = useMemo(() => [...data].sort((a, b) => b.at.localeCompare(a.at)), [data]);
+  return { activity: sorted, loading };
+}
+
 /** Dispositivos con notificaciones activadas (solo admins pueden listarlos). */
 export function usePushTokens(enabled: boolean) {
   const { data } = useCollection<{ id: string; residentId: string; device?: string; updatedAt: string }>(

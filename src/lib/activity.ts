@@ -22,6 +22,8 @@ export interface ActivityEntry {
   at: string;
   by: string;
   entity: ActivityEntity;
+  /** Mes al que se refiere (YYYY-MM), para mostrar los cambios del mes en el calendario. */
+  month?: string;
   summary: string;
   /** Detalle legible de lo que cambió: "antes → después" por campo o por guardia. */
   changes?: string[];
@@ -34,7 +36,7 @@ export interface ActivityEntry {
  * nunca rompe la acción del usuario.
  */
 export function logActivity(
-  entry: { entity: ActivityEntity; summary: string; changes?: string[] },
+  entry: { entity: ActivityEntity; summary: string; changes?: string[]; month?: string },
   batch?: WriteBatch,
 ): Promise<void> {
   const by = auth.currentUser?.uid;
@@ -45,6 +47,7 @@ export function logActivity(
     at: new Date().toISOString(),
     by,
     entity: entry.entity,
+    ...(entry.month ? { month: entry.month } : {}),
     summary: entry.summary,
     ...(entry.changes?.length ? { changes: entry.changes.slice(0, 80) } : {}),
   };

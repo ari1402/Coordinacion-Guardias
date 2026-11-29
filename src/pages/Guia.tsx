@@ -113,6 +113,10 @@ function GuiaTodas() {
         <ul>
           <li>Tocá un día para ver quién está, los pedidos de ese día y los eventos.</li>
           <li>
+            <b>Cambiar una guardia:</b> en una guardia programada podés elegir quién la hace. Se guarda para todas y queda en
+            “🕓 Cambios de este mes”, abajo del calendario (quién cambió qué y cuándo).
+          </li>
+          <li>
             Colores y emojis: 🇦🇷 feriado · ⏳ preferiado · 🌟 finde XL · 😊 jueves feliz · 🎓 AAARBA/cursos · 🚫 la toma otra
             persona (p. ej. un residente mayor) · 🎂 cumple.
           </li>
@@ -260,7 +264,8 @@ function GuiaAdmin() {
           </li>
           <li>
             <b>Guardar borrador</b> (lo ven solo las admins) y <b>Publicar</b>. A cada una le llega el aviso para pedir en HIBA 2 y
-            confirmar.
+            confirmar. Para correcciones chicas, <b>🤫 Publicar sin avisar</b>: cambia las guardias pero no le llega aviso a nadie
+            ni se les pide volver a confirmar (queda en el historial).
           </li>
           <li>
             <b>Conformidad</b> (Admin → Conformidad): quién dijo OK, quién no respondió y quién pidió cambios. Si alguien dice que

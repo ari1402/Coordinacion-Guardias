@@ -10,6 +10,7 @@ import {
   useAllShifts,
   useCalendarData,
   useEvents,
+  useMonthGuardiasActivity,
   useRaffles,
   useRequests,
   useResidents,
@@ -166,6 +167,7 @@ export default function Calendario() {
             ))}
             <span className="px-2 py-1">🎂 cumpleaños · 🎲 sorteo pendiente · 🎓 evento (AAARBA, cursos) · 🚫 la toma otra persona</span>
           </div>
+          <MonthHistory monthKey={monthKey} byId={byId} />
         </>
       )}
 
@@ -187,6 +189,7 @@ export default function Calendario() {
           byId={byId}
           color={color}
           requests={requests.filter((r) => requestShiftDates(r).includes(selectedDay.date))}
+          monthKey={monthKey}
           events={eventsOn(selectedDay.date)}
         />
       )}
@@ -204,7 +207,9 @@ function DayModal({
   color,
   requests,
   events,
+  monthKey,
 }: {
+  monthKey: string;
   day: ResolvedDay;
   shifts: Shift[];
   onClose: () => void;
@@ -215,6 +220,7 @@ function DayModal({
   requests: GuardiaRequest[];
   events: CamadaEvent[];
 }) {
+  const { resident: me } = useAuthContext();
   const [busy, setBusy] = useState(false);
   const bdays = residents.filter((r) => isBirthday(day.date, r));
   const now = () => new Date().toISOString();
@@ -238,10 +244,25 @@ function DayModal({
       await updateDoc(doc(db, 'shifts', s.id), { assignedResidentId: residentId, actualResidentId: residentId, updatedAt: now() });
       await logActivity({
         entity: 'guardias',
+        month: monthKey,
         summary: `Editó a mano la guardia del ${where}`,
         changes: [`${name(s.actualResidentId)} → ${name(residentId)}`],
       });
     });
+  // Cualquiera del grupo: cambia quién la hace (queda "era de …" y va al historial).
+  const change = (s: Shift, residentId: string) => {
+    if (residentId === s.actualResidentId) return;
+    if (!confirm(`¿Cambiar la guardia del ${where}: ${name(s.actualResidentId)} → ${name(residentId)}?\n\nLo ven todas y queda en el historial.`)) return;
+    run(async () => {
+      await updateDoc(doc(db, 'shifts', s.id), { actualResidentId: residentId, updatedAt: now(), editedBy: me!.id });
+      await logActivity({
+        entity: 'guardias',
+        month: monthKey,
+        summary: `Cambió la guardia del ${where}`,
+        changes: [`${name(s.actualResidentId)} → ${name(residentId)}`],
+      });
+    });
+  };
   const setStatus = (s: Shift, status: ShiftStatus) =>
     run(async () => {
       await updateDoc(doc(db, 'shifts', s.id), { status, updatedAt: now() });
@@ -310,6 +331,9 @@ function DayModal({
       ))}
 
       <h3 className="text-xs font-medium text-text-dim uppercase tracking-wide mb-2">De guardia</h3>
+      {!isAdmin && shifts.some((s) => s.status === 'programada') && (
+        <p className="text-xs text-text-dim mb-2">Podés cambiar quién la hace: se guarda para todas y queda en el historial del mes.</p>
+      )}
       <ul className="flex flex-col gap-2 mb-4">
         {shifts.map((s) => (
           <li key={s.id} className="flex items-center gap-2 text-sm flex-wrap">
@@ -326,6 +350,22 @@ function DayModal({
                     {r.name}
                   </option>
                 ))}
+              </select>
+            ) : s.status === 'programada' ? (
+              <select
+                value={s.actualResidentId}
+                disabled={busy}
+                onChange={(e) => change(s, e.target.value)}
+                className="bg-surface-2 border border-border rounded-lg px-2 py-1 text-sm"
+                aria-label="Quién hace la guardia"
+              >
+                {residents
+                  .filter((r) => r.active || r.id === s.actualResidentId)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
               </select>
             ) : (
               <span className="font-medium">{byId.get(s.actualResidentId)?.name}</span>
@@ -408,5 +448,41 @@ function DayModal({
         </>
       )}
     </Modal>
+  );
+}
+
+/** Cambios de guardias del mes: los ve todo el grupo. */
+function MonthHistory({ monthKey, byId }: { monthKey: string; byId: Map<string, Resident> }) {
+  const { activity } = useMonthGuardiasActivity(monthKey);
+  const [all, setAll] = useState(false);
+  if (activity.length === 0) return null;
+  const list = all ? activity : activity.slice(0, 8);
+  const when = (iso: string) =>
+    new Date(iso).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return (
+    <section className="mt-5 rounded-xl border border-border bg-surface p-3">
+      <h2 className="text-sm font-semibold mb-2">🕓 Cambios de este mes</h2>
+      <ul className="flex flex-col gap-2 text-sm">
+        {list.map((a) => (
+          <li key={a.id} className="flex flex-col">
+            <span>
+              <span className="text-text-dim text-xs">{when(a.at)} · </span>
+              <b>{byId.get(a.by)?.shortName ?? '¿?'}</b> {a.summary.charAt(0).toLowerCase() + a.summary.slice(1)}
+            </span>
+            {a.changes && a.changes.length > 0 && (
+              <span className="text-xs text-text-dim [overflow-wrap:anywhere]">
+                {a.changes.slice(0, 6).join(' · ')}
+                {a.changes.length > 6 && ` · y ${a.changes.length - 6} más`}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {activity.length > 8 && (
+        <button onClick={() => setAll(!all)} className="mt-2 text-xs underline text-text-dim">
+          {all ? 'Ver menos' : `Ver los ${activity.length}`}
+        </button>
+      )}
+    </section>
   );
 }

@@ -86,6 +86,12 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
         || (isResident() && onlyChanged(['actualResidentId', 'swapId', 'updatedAt']) && backedBySwap(id))
+        // Cualquiera del grupo puede cambiar quién hace una guardia programada
+        // desde el calendario (queda quién la cambió y va al historial).
+        || (isResident() && resource.data.status == 'programada'
+          && onlyChanged(['actualResidentId', 'updatedAt', 'editedBy'])
+          && request.resource.data.editedBy == request.auth.uid
+          && exists(/databases/$(database)/documents/residents/$(request.resource.data.actualResidentId)))
         || (isSelf(resource.data.actualResidentId) && onlyChanged(['slept', 'updatedAt']));
     }
 
@@ -274,11 +280,12 @@ service cloud.firestore {
 
     // Historial de cambios: cada una solo puede agregar entradas a su nombre;
     // nadie (ni las admins) puede editarlas ni borrarlas. Lo leen las admins.
+    // Los cambios de guardias ('guardias') los ve todo el grupo.
     match /activity/{id} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() || (isResident() && resource.data.entity == 'guardias');
       allow create: if isResident()
         && request.resource.data.by == request.auth.uid
-        && request.resource.data.keys().hasOnly(['id', 'at', 'by', 'entity', 'summary', 'changes']);
+        && request.resource.data.keys().hasOnly(['id', 'at', 'by', 'entity', 'month', 'summary', 'changes']);
       allow update, delete: if false;
     }
 

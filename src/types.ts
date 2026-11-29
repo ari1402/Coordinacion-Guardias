@@ -174,6 +174,8 @@ export interface Shift {
   slept?: boolean;
   createdAt: string;
   updatedAt?: string;
+  /** Quién la cambió por última vez desde el calendario. */
+  editedBy?: string;
 }
 
 export type RequestType = 'bloqueo' | 'pedido_fuerte' | 'preferencia';
