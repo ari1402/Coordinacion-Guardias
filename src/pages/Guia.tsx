@@ -175,7 +175,7 @@ function GuiaTodas() {
         </p>
         <p>
           En <b>Métricas</b> (Reporte de reparto) elegís los meses (por ejemplo “Sin enero ni febrero”). La <b>planilla</b> muestra
-          guardias, viernes, sábados, domingos, feriados, fiestas y findes libres de cada una, y debajo cuánto se aleja de lo parejo
+          guardias, viernes, sábados, domingos, feriados, preferiados, fiestas y findes libres de cada una, y debajo cuánto se aleja de lo parejo
           (“2 de más”, “1 de menos”; si alguien tuvo vacaciones, se tiene en cuenta). Tocando un nombre ves sus findes uno por uno con
           el motivo, y todas sus guardias mes por mes. <b>Mes por mes</b> muestra cómo va rotando; tocando un número ves qué días fueron. Las guardias de Navidad y Año Nuevo van aparte (🎄 Fiestas): no cuentan como
           viernes, sábados ni domingos (su finde libre sí cuenta como finde libre).

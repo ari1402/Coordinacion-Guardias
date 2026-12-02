@@ -4,7 +4,7 @@ import { Card, Dot, PageHeader } from '../components/ui';
 import { useAllShifts, useCalendarData, useResidents, useRotations } from '../hooks/data';
 import { awayMonths } from '../lib/rotations';
 import { useColors } from '../hooks/useColors';
-import { isFiestaDay, isoWeekday, monthLabel, resolveMonths, shortDateLabel } from '../lib/dates';
+import { addDaysISO, isFiestaDay, isoWeekday, monthLabel, resolveMonths, shortDateLabel } from '../lib/dates';
 import { computeAllEquityCounters, monthsWithShifts, weekendDetails, type WeekendDetail } from '../lib/equity';
 import type { EquityCounters, Resident, ResolvedDay, Shift } from '../types';
 
@@ -74,6 +74,15 @@ const MAIN: Col[] = [
     base: 'meses',
     explain: 'Guardias en feriado (sin contar las fiestas).',
     value: (c) => c.feriados - c.feriadosFiestas,
+  },
+  {
+    key: 'pref',
+    label: 'Preferiados',
+    short: 'Preferiados',
+    sense: 'carga',
+    base: 'meses',
+    explain: 'Guardias en víspera de feriado (pesan como un sábado; sin contar las fiestas).',
+    value: (c) => c.preferiados,
   },
   {
     key: 'fiestas',
@@ -335,7 +344,7 @@ function MainTable({
                   const v = col.value(c);
                   const off = offWord(v, fair[col.key][r.id], col.sense);
                   return (
-                    <div key={col.key} className={clsx('text-center', col.key === 'libres' && 'col-span-2')}>
+                    <div key={col.key} className="text-center">
                       <div className="text-[10px] text-text-dim">{col.short}</div>
                       <div className="tabular-nums font-semibold">
                         {v}
@@ -432,6 +441,7 @@ function matches(metric: string, date: string, holidays: Set<string>): boolean {
   if (metric === 'sab') return wd === 5;
   if (metric === 'dom') return wd === 6;
   if (metric === 'fer') return holidays.has(date);
+  if (metric === 'pref') return !holidays.has(date) && holidays.has(addDaysISO(date, 1));
   return false;
 }
 
@@ -447,7 +457,7 @@ function ShiftChip({ date, holidays }: { date: string; holidays: Set<string> }) 
       )}
     >
       {WD_SHORT[wd]} {Number(date.slice(8))}/{Number(date.slice(5, 7))}
-      {fiesta ? ' 🎄' : holidays.has(date) ? ' 🇦🇷' : ''}
+      {fiesta ? ' 🎄' : holidays.has(date) ? ' 🇦🇷' : holidays.has(addDaysISO(date, 1)) ? ' ⏳' : ''}
     </span>
   );
 }
@@ -474,7 +484,7 @@ function PersonDetail({
   return (
     <div className="flex flex-col gap-2">
       <div className="rounded-lg border border-border p-2 text-xs flex flex-col gap-1.5">
-        <p className="text-text-dim">Sus guardias ({mine.length}). Sábados en rojo, vie y dom en amarillo.</p>
+        <p className="text-text-dim">Sus guardias ({mine.length}). Sábados en rojo, vie y dom en amarillo, ⏳ preferiado.</p>
         {monthsInPeriod.map((mk) => (
           <div key={mk} className="flex gap-2 items-start">
             <span className="w-16 shrink-0 text-text-dim pt-0.5">{monthLabel(mk).split(' ')[0]}</span>
@@ -543,6 +553,7 @@ const MONTH_METRICS: {
     label: 'Feriados',
     value: (c) => c.feriados - c.feriadosFiestas,
   },
+  { key: 'pref', label: 'Preferiados', value: (c) => c.preferiados },
   { key: 'libres', label: 'Findes libres', value: (c) => c.findesLibresA },
 ];
 
@@ -852,11 +863,6 @@ function ExtraTable({
       label: 'Finde XL',
       title: 'Jueves antes de un finde largo',
       show: (c) => String(c.findesXL),
-    },
-    {
-      label: 'Preferiados',
-      title: 'Vísperas de feriado (pesan como un sábado)',
-      show: (c) => String(c.preferiados),
     },
     {
       label: 'Sáb sin compensar',
