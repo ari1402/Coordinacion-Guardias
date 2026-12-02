@@ -39,6 +39,7 @@ const RULE_LABELS: Record<string, string> = {
   sabadoComunConJueves: 'Sábado → jueves feliz',
   juevesLibraFinde: 'Jueves libera el finde',
   findeLargoPorTurnos: 'Finde largo libre por turnos',
+  equidadReporte: 'Repartir según el reporte de reparto',
 };
 
 export default function Admin() {
@@ -187,6 +188,10 @@ function RulesForm({ month, configs }: { month: string; configs: MonthConfig[] }
           {toggle('sabadoComunConJueves', 'Quien tenga un sábado, que tenga un jueves feliz')}
           {toggle('juevesLibraFinde', 'Guardia de jueves → ese finde libre hasta el primer día hábil')}
           {toggle('findeLargoPorTurnos', 'Finde largo libre por turnos: primero lo tiene libre quien todavía no tuvo')}
+          {toggle(
+            'equidadReporte',
+            'Repartir según el reporte de reparto: parejo teniendo en cuenta vacaciones, findes libres parejos, sin findes seguidos y rotando quién repite sábado (apagado = generador anterior)',
+          )}
         </div>
         <div className="flex gap-2 items-center">
           <button onClick={save} className={btnPrimary}>

@@ -29,6 +29,7 @@ export const DEFAULT_RULES: MonthRules = {
   sabadoComunConJueves: true,
   juevesLibraFinde: true,
   findeLargoPorTurnos: true,
+  equidadReporte: true,
 };
 
 const TZ = 'America/Argentina/Buenos_Aires';

@@ -8,7 +8,19 @@ import type {
 } from '../types';
 import { requestIntent, requestShiftDates } from '../types';
 import { isBirthdayBlocked } from './birthdays';
-import { addDaysISO, diffDays, hasTag, isBusinessDay, isoWeekday, isSabadoOrPreferiado, protectingThursday, shortDateLabel, weekendBlock } from './dates';
+import {
+  addDaysISO,
+  diffDays,
+  hasTag,
+  isBusinessDay,
+  isFiestaDay,
+  isoWeekday,
+  isSabadoOrPreferiado,
+  isSpecialHolidayBlock,
+  protectingThursday,
+  shortDateLabel,
+  weekendBlock,
+} from './dates';
 
 // ---------------------------------------------------------------------------
 // Perfiles: misma función de costo, distintos pesos. Así el generador puede
@@ -40,6 +52,10 @@ interface Weights {
   onSoft: number;
   /** Premio por darle el jueves feliz a quien arrastra sábados sin compensar. */
   felizComp: number;
+  /** Findes libres parejos según los findes que podía tener libres (reporte de reparto). */
+  libres: number;
+  /** Trabajar dos findes en semanas seguidas. */
+  seguidos: number;
 }
 
 const BASE: Weights = {
@@ -63,13 +79,15 @@ const BASE: Weights = {
   onStrong: 400,
   onSoft: 80,
   felizComp: 30,
+  libres: 25,
+  seguidos: 50,
 };
 
 export const PROFILES: Record<ProfileId, { label: string; description: string; weights: Weights }> = {
   equidad: {
     label: 'Máxima equidad',
     description: 'Prioriza repartir parejo con el acumulado: totales, sábados/preferiados, feriados y findes.',
-    weights: { ...BASE, total: 80, sabPref: 60, largo: 60, feriado: 40, xl: 30, findeTotal: 20, felizComp: 40, satThu: 200 },
+    weights: { ...BASE, total: 80, sabPref: 60, largo: 60, feriado: 40, xl: 30, findeTotal: 20, felizComp: 40, satThu: 200, libres: 50, seguidos: 150 },
   },
   pedidos: {
     label: 'Máximo respeto de pedidos',
@@ -79,7 +97,7 @@ export const PROFILES: Record<ProfileId, { label: string; description: string; w
   descanso: {
     label: 'Máximo descanso',
     description: 'Prioriza separar las guardias de cada una (más días entre guardias) y no repetir día de semana.',
-    weights: { ...BASE, gapNear: 500, gapSoft: 70, sameWd: 60 },
+    weights: { ...BASE, gapNear: 500, gapSoft: 70, sameWd: 60, seguidos: 150 },
   },
 };
 
@@ -121,6 +139,12 @@ export type PriorCounts = Record<Cat, number> & {
   findesLibres?: number;
   /** Findes largos libres acumulados (contando los XL, que también dejan el finde libre). */
   largosLibres?: number;
+  /** Meses con guardias antes de este (sin vacaciones), para lo parejo. */
+  meses?: number;
+  /** Findes que podía tener libres antes de este mes. */
+  findesPosibles?: number;
+  /** Meses en que ya repitió sábado. */
+  sabDobles?: number;
 };
 
 export function priorFromCounters(c: EquityCounters | undefined, lastShiftDate?: string): PriorCounts {
@@ -138,6 +162,9 @@ export function priorFromCounters(c: EquityCounters | undefined, lastShiftDate?:
     sabSinComp: c?.sabadosSinCompensar ?? 0,
     findesLibres: c?.findesLibresA ?? 0,
     largosLibres: (c?.findesLibresLargos ?? 0) + (c?.findesXL ?? 0),
+    meses: c?.mesesDisponibles ?? 0,
+    findesPosibles: c?.findesPosibles ?? 0,
+    sabDobles: c?.mesesSabadoDoble ?? 0,
     lastShiftDate,
   };
 }
@@ -172,7 +199,8 @@ export type IssueCode =
   | 'finde_post_jueves'
   | 'finde_xl_turno'
   | 'feriado_turno'
-  | 'finde_largo_turno';
+  | 'finde_largo_turno'
+  | 'findes_seguidos';
 
 export interface Issue {
   severity: 'hard' | 'soft';
@@ -265,6 +293,8 @@ interface SlotMeta {
   jueves: boolean;
   fixed: number; // índice de residente o -1
   raffle: boolean;
+  /** Navidad o Año Nuevo: no cuenta como vie/sáb/dom/preferiado. */
+  fiesta: boolean;
   /** dayNum del jueves cuyo finde liberado incluye este día, o null. */
   protector: number | null;
   protectorDate: string | null;
@@ -307,6 +337,16 @@ interface Problem {
   onBySlot: Set<number>[];
   /** Preferencia al azar para el finde XL entre quienes empatan en el turno. */
   xlLottery?: number[];
+  /** Peso de cada una en lo parejo: meses con guardias (antes + este si está). */
+  share: number[];
+  /** ¿Hace guardias este mes? (no está de vacaciones todo el mes) */
+  here: boolean[];
+  /** Findes del mes (sin fiestas): los slots de su viernes, sábado y domingo. */
+  weekends: { sat: string; slots: number[] }[];
+  /** Findes que podía tener libres (antes + los de este mes si está). */
+  libresShare: number[];
+  /** ¿Trabajó el finde anterior al primero del mes? */
+  prevWeekendWorked: boolean[];
 }
 
 function compile(input: ScheduleInput): Problem {
@@ -323,6 +363,7 @@ function compile(input: ScheduleInput): Problem {
 
   const slots: SlotMeta[] = buildSlots(days).map(({ date, slotIndex }) => {
     const d = dayByDate.get(date)!;
+    const fiesta = isFiestaDay(date, isHoliday);
     const key = slotKey(date, slotIndex);
     const f = fixedByKey.get(key);
     // Regla del día: las de presetResidents van sí o sí en los primeros lugares.
@@ -339,17 +380,18 @@ function compile(input: ScheduleInput): Problem {
       slotIndex,
       dayNum: diffDays(base, date),
       weekday: d.weekday,
-      sabPref: isSabadoOrPreferiado(d),
+      sabPref: !fiesta && isSabadoOrPreferiado(d),
       largo: hasTag(d, 'finde_largo'),
       feriado: d.isHoliday,
-      viernes: d.weekday === 4,
-      domingo: d.weekday === 6,
-      finde: d.weekday >= 4,
+      viernes: !fiesta && d.weekday === 4,
+      domingo: !fiesta && d.weekday === 6,
+      finde: !fiesta && d.weekday >= 4,
       xl: hasTag(d, 'finde_xl'),
-      juevesFeliz: hasTag(d, 'jueves_feliz'),
+      juevesFeliz: !fiesta && hasTag(d, 'jueves_feliz'),
       jueves: d.weekday === 3,
       fixed: fixedIdx,
       raffle: !!f?.raffleId && !f.residentId,
+      fiesta,
       ...(() => {
         const thu = rules.juevesLibraFinde ? protectingThursday(date, isHoliday) : null;
         return { protector: thu ? diffDays(base, thu) : null, protectorDate: thu };
@@ -429,7 +471,31 @@ function compile(input: ScheduleInput): Problem {
   };
   const largoPool = slots.map((sl, i) => (rules.findeLargoPorTurnos && inLongWeekend(sl.date) ? pool(i) : null));
 
+  // Reporte de reparto: lo parejo según meses trabajados y findes posibles.
+  const here = availableSlots.map((n) => n > 0); // no está de vacaciones todo el mes
+  const share = prior.map((pr, r) => (pr.meses ?? 0) + (here[r] ? 1 : 0));
+  const slotsByDate = new Map<string, number[]>();
+  slots.forEach((sl, i) => slotsByDate.set(sl.date, [...(slotsByDate.get(sl.date) ?? []), i]));
+  const weekends = days
+    .filter((d) => d.weekday === 5 && !isSpecialHolidayBlock(weekendBlock(d.date, isHoliday)))
+    .map((d) => ({
+      sat: d.date,
+      slots: [addDaysISO(d.date, -1), d.date, addDaysISO(d.date, 1)].flatMap((x) => slotsByDate.get(x) ?? []),
+    }));
+  const libresShare = prior.map((pr, r) => (pr.findesPosibles ?? 0) + (here[r] ? weekends.length : 0));
+  const firstSat = weekends[0]?.sat;
+  const prevWeekendWorked = prior.map((pr) => {
+    if (!firstSat || !pr.lastShiftDate) return false;
+    const prevSat = addDaysISO(firstSat, -7);
+    return [addDaysISO(prevSat, -1), prevSat, addDaysISO(prevSat, 1)].includes(pr.lastShiftDate);
+  });
+
   return {
+    here,
+    share,
+    weekends,
+    libresShare,
+    prevWeekendWorked,
     xlPool,
     feriadoPool,
     largoPool,
@@ -553,8 +619,10 @@ function run(p: Problem, assign: Int16Array, W: Weights, out: Collector | null):
     if (m.xl) c.xl++;
     if (m.juevesFeliz) c.jueves++;
     if (m.juevesFeliz || m.xl) juevesBueno[r] = 1;
-    if (m.weekday === 5) sabado[r] = 1;
-    wd[r * 7 + m.weekday]++;
+    if (!m.fiesta) {
+      if (m.weekday === 5) sabado[r] = 1;
+      wd[r * 7 + m.weekday]++;
+    }
 
     const prev = last[r];
     if (prev !== null) {
@@ -657,14 +725,55 @@ function run(p: Problem, assign: Int16Array, W: Weights, out: Collector | null):
     }
   }
 
-  // Equidad acumulada por categoría (varianza de previo + mes)
+  // Equidad acumulada por categoría (previo + mes). Con el reporte de
+  // reparto, lo parejo de cada una depende de los meses que trabajó
+  // (vacaciones); si no, se compara contra el promedio simple.
+  const byReport = p.rules.equidadReporte;
+  const shareSum = p.share.reduce((a, b) => a + b, 0);
   for (const cat of CATS) {
-    let mean = 0;
-    for (let r = 0; r < nR; r++) mean += p.prior[r][cat] + month[r][cat];
-    mean /= nR || 1;
+    let total = 0;
+    for (let r = 0; r < nR; r++) total += p.prior[r][cat] + month[r][cat];
     let v = 0;
-    for (let r = 0; r < nR; r++) v += (p.prior[r][cat] + month[r][cat] - mean) ** 2;
+    for (let r = 0; r < nR; r++) {
+      const target = byReport && shareSum ? (total * p.share[r]) / shareSum : total / (nR || 1);
+      v += (p.prior[r][cat] + month[r][cat] - target) ** 2;
+    }
     cost += W[cat] * v;
+  }
+
+  if (byReport && p.weekends.length) {
+    // Findes libres parejos ("x de y") y no trabajar dos findes seguidos.
+    const libres = new Array<number>(nR).fill(0);
+    for (let r = 0; r < nR; r++) {
+      if (!p.here[r]) continue;
+      let lastWorked: string | null = p.prevWeekendWorked[r] ? addDaysISO(p.weekends[0].sat, -7) : null;
+      for (const w of p.weekends) {
+        if (!w.slots.some((i) => assign[i] === r)) {
+          libres[r]++;
+          continue;
+        }
+        if (lastWorked && addDaysISO(lastWorked, 7) === w.sat) {
+          cost += W.seguidos;
+          out?.issues.push({
+            severity: 'soft',
+            code: 'findes_seguidos',
+            residentId: p.resIds[r],
+            message: `${name(r)} trabaja el finde del ${shortDateLabel(w.sat)} y también el anterior.`,
+          });
+        }
+        lastWorked = w.sat;
+      }
+    }
+    const libresSum = p.libresShare.reduce((a, b) => a + b, 0);
+    let totalLibres = 0;
+    for (let r = 0; r < nR; r++) totalLibres += (p.prior[r].findesLibres ?? 0) + libres[r];
+    let v = 0;
+    for (let r = 0; r < nR; r++) {
+      if (!p.libresShare[r]) continue;
+      const had = (p.prior[r].findesLibres ?? 0) + libres[r];
+      v += (had - (totalLibres * p.libresShare[r]) / (libresSum || 1)) ** 2;
+    }
+    cost += W.libres * v;
   }
 
   // Los jueves felices que sobren (además de compensar los sábados del mes,
@@ -695,7 +804,8 @@ function run(p: Problem, assign: Int16Array, W: Weights, out: Collector | null):
     }
     const sats = wd[r * 7 + 5];
     if (p.rules.avoidDoubleSatPref && sats > 1) {
-      cost += W.doubleSat * (sats - 1);
+      // Si no alcanzan los sábados, que repita quien todavía no repitió.
+      cost += W.doubleSat * (sats - 1) * (byReport ? 1 + (p.prior[r].sabDobles ?? 0) : 1);
       out?.issues.push({
         severity: 'soft',
         code: 'doble_sab_pref',

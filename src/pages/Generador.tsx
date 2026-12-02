@@ -97,8 +97,31 @@ export default function Generador() {
   const monthShifts = useMemo(() => shifts.filter((s) => s.date.startsWith(monthKey)), [shifts, monthKey]);
   const savedDraft = drafts.find((d) => d.id === monthKey);
 
+  // Desde qué mes compensa el acumulado (preferencia de quien genera).
+  const [since, setSince] = useState<string>(() => {
+    try {
+      return localStorage.getItem('compensarDesde') ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const pickSince = (v: string) => {
+    setSince(v);
+    try {
+      localStorage.setItem('compensarDesde', v);
+    } catch {
+      /* sin almacenamiento: queda solo en esta sesión */
+    }
+  };
+  const priorMonths = useMemo(
+    () => [...new Set(shifts.filter((s) => s.date < `${monthKey}-01`).map((s) => s.date.slice(0, 7)))].sort(),
+    [shifts, monthKey],
+  );
+
+  const sinceEff = priorMonths.includes(since) ? since : '';
   const prior = useMemo(() => {
-    const before = shifts.filter((s) => s.date < `${monthKey}-01`);
+    const all = shifts.filter((s) => s.date < `${monthKey}-01`);
+    const before = sinceEff ? all.filter((s) => s.date >= `${sinceEff}-01`) : all;
     const counters = computeAllEquityCounters(
       active.map((r) => r.id),
       before,
@@ -107,11 +130,11 @@ export default function Generador() {
     );
     return Object.fromEntries(
       active.map((r) => {
-        const last = before.filter((s) => s.actualResidentId === r.id).at(-1)?.date;
+        const last = all.filter((s) => s.actualResidentId === r.id).at(-1)?.date;
         return [r.id, priorFromCounters(counters[r.id], last)];
       }),
     );
-  }, [shifts, monthKey, active, storedDays, monthConfigs, rotations]);
+  }, [shifts, monthKey, active, storedDays, monthConfigs, rotations, sinceEff]);
 
   const monthRequests = useMemo(
     () => requests.filter((r) => [...r.dates, ...requestShiftDates(r)].some((d) => d.startsWith(monthKey))),
@@ -366,6 +389,19 @@ export default function Generador() {
                 <button onClick={() => setImportOpen(true)} disabled={!!busy} className="text-xs text-text-dim underline">
                   o pegarlo desde un texto
                 </button>
+                {priorMonths.length > 0 && (
+                  <label className="text-xs text-text-dim flex items-center gap-1.5 flex-wrap">
+                    Compensa lo acumulado desde
+                    <select value={sinceEff} onChange={(e) => pickSince(e.target.value)} className="bg-surface border border-border rounded-lg px-1.5 py-1 text-xs">
+                      <option value="">el principio</option>
+                      {priorMonths.map((m) => (
+                        <option key={m} value={m}>
+                          {monthLabel(m)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </Step>
               <Step n={2} title="Guardar borrador" text="Lo guarda sin publicar. Solo lo ven las admins y lo pueden seguir editando las dos.">
                 <button onClick={onSave} disabled={!!busy || !dirty} className={btnSecondary}>
@@ -770,6 +806,7 @@ function RulesCard({
             r.sabadoComunConJueves && 'sábado → jueves feliz',
             r.juevesLibraFinde && 'jueves → finde libre hasta el día hábil',
             r.findeLargoPorTurnos && 'finde largo libre por turnos',
+            r.equidadReporte && 'reparto según el reporte',
             'sin guardia el cumple ni el día anterior',
           ]
             .filter(Boolean)

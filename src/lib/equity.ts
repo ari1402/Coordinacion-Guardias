@@ -65,6 +65,7 @@ export function computeEquityCounters(
     descansosCortos: 0,
     fiestas: 0,
     feriadosFiestas: 0,
+    mesesSabadoDoble: 0,
   };
 
   const holidays = new Set([...(extraHolidays ?? []), ...days.filter((d) => d.isHoliday).map((d) => d.date)]);
@@ -106,7 +107,10 @@ export function computeEquityCounters(
     if (hasTag(day, 'jueves_feliz') || hasTag(day, 'finde_xl')) m.jue++;
     perMonth.set(monthKey(s.date), m);
   }
-  for (const m of perMonth.values()) c.sabadosSinCompensar += Math.max(0, m.sab - m.jue);
+  for (const m of perMonth.values()) {
+    c.sabadosSinCompensar += Math.max(0, m.sab - m.jue);
+    if (m.sab >= 2) c.mesesSabadoDoble++;
+  }
 
   // Findes libres: desde la noche anterior (último día hábil) hasta el último
   // día no hábil. Un finde largo libre es, p. ej., viernes a la noche,

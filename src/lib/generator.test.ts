@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarDay, GuardiaRequest, MonthConfig, Resident } from '../types';
-import { DEFAULT_RULES, addDaysISO, effectiveMonthConfig, hasTag, protectingThursday, resolveMonth } from './dates';
+import { DEFAULT_RULES, addDaysISO, effectiveMonthConfig, hasTag, isFiestaDay, protectingThursday, resolveMonth } from './dates';
 import { evaluateDraft, generateOptions, priorFromCounters, slotKey, suggestReplacements } from './generator';
 import { secureShuffle } from './random';
 import { upcomingBirthdays } from './birthdays';
@@ -413,7 +413,10 @@ describe('sábados', () => {
     for (const seed of [1, 2, 3]) {
       for (const opt of generateOptions({ days: dic, residents, requests: [], rules: DEFAULT_RULES, prior }, { seed })) {
         for (const r of residents) {
-          const sats = opt.slots.filter((s) => s.residentId === r.id && new Date(`${s.date}T12:00:00Z`).getUTCDay() === 6);
+          // El sáb 26/12 es de las fiestas (finde de Navidad): no cuenta como sábado común.
+          const sats = opt.slots.filter(
+            (s) => s.residentId === r.id && new Date(`${s.date}T12:00:00Z`).getUTCDay() === 6 && !isFiestaDay(s.date, () => false),
+          );
           expect(sats.length).toBeLessThanOrEqual(1);
         }
       }
@@ -495,5 +498,40 @@ describe('findes libres: regla nueva', () => {
     expect(c.jueves).toBe(0);
     expect(c.feriadosFiestas).toBe(1);
     expect(c.feriados).toBe(2); // 7/12 y 24/12 (el generador sigue contando el 24 como feriado)
+  });
+});
+
+describe('reparto según el reporte', () => {
+  const dic = resolveMonth('2026-11', holidays, configs);
+  it('tiene en cuenta las vacaciones: quien tuvo un mes menos no carga de más', () => {
+    // ana, bruno y caro estuvieron de vacaciones un mes: 3 meses y 15 guardias; el resto 4 meses y 20.
+    const prior = Object.fromEntries(
+      residents.map((r, i) => [r.id, { ...priorFromCounters(undefined), total: i < 3 ? 15 : 20, meses: i < 3 ? 3 : 4 }]),
+    );
+    const [opt] = generateOptions({ days: dic, residents, requests: [], rules: DEFAULT_RULES, prior }, { seed: 1, profiles: ['equidad'] });
+    const count = (id: string) => opt.slots.filter((s) => s.residentId === id).length;
+    const avg = (ids: string[]) => ids.reduce((a, id) => a + count(id), 0) / ids.length;
+    const a = avg(['ana', 'bruno', 'caro']);
+    const b = avg(['dani', 'eli', 'fede', 'gabi']);
+    expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+  });
+
+  it('si hay que repetir sábado, repite quien todavía no repitió', () => {
+    // Noviembre con 2 R1 los sábados: 8 sábados para 7 personas, alguien repite.
+    const dos = resolveMonth('2026-11', holidays, [{ id: '2026-11', weekdayRequirements: { mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 2, sun: 1 } }]);
+    const prior = Object.fromEntries(
+      residents.map((r) => [r.id, { ...priorFromCounters(undefined), sabDobles: r.id === 'ana' || r.id === 'bruno' ? 1 : 0 }]),
+    );
+    for (const seed of [1, 2, 3]) {
+      const [opt] = generateOptions({ days: dos, residents, requests: [], rules: DEFAULT_RULES, prior }, { seed, profiles: ['equidad'] });
+      const sats = (id: string) => opt.slots.filter((s) => s.residentId === id && new Date(`${s.date}T12:00:00Z`).getUTCDay() === 6).length;
+      expect(sats('ana')).toBeLessThanOrEqual(1);
+      expect(sats('bruno')).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('evita findes seguidos', () => {
+    const [opt] = generateOptions({ days: dic, residents, requests: [], rules: DEFAULT_RULES }, { seed: 1, profiles: ['equidad'] });
+    expect(opt.evaluation.issues.filter((i) => i.code === 'findes_seguidos').length).toBeLessThanOrEqual(1);
   });
 });

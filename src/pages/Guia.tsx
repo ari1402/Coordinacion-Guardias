@@ -177,7 +177,7 @@ function GuiaTodas() {
           En <b>Métricas</b> (Reporte de reparto) elegís los meses (por ejemplo “Sin enero ni febrero”). La <b>planilla</b> muestra
           guardias, viernes, sábados, domingos, feriados, fiestas y findes libres de cada una, y debajo cuánto se aleja de lo parejo
           (“2 de más”, “1 de menos”; si alguien tuvo vacaciones, se tiene en cuenta). Tocando un nombre ves sus findes uno por uno con
-          el motivo. <b>Mes por mes</b> muestra cómo va rotando. Navidad y Año Nuevo van aparte (🎄 Fiestas): no cuentan como
+          el motivo, y todas sus guardias mes por mes. <b>Mes por mes</b> muestra cómo va rotando; tocando un número ves qué días fueron. Navidad y Año Nuevo van aparte (🎄 Fiestas): no cuentan como
           viernes, sábados ni domingos.
         </p>
         <ul>
@@ -201,6 +201,12 @@ function GuiaTodas() {
             que es feriado (como el 24/12 o el 31/12) no cuenta como jueves feliz.
           </li>
           <li>Los findes largos libres (vie a la noche a lunes feriado) también rotan.</li>
+          <li>
+            <b>Reparto según el reporte</b> (regla del mes, prendida): lo parejo tiene en cuenta los meses de vacaciones, empareja
+            los findes libres (“x de y”), evita trabajar dos findes seguidos y, si hay que repetir sábado (p. ej. con 2 R1 por
+            guardia), repite quien todavía no repitió. Navidad y Año Nuevo no cuentan como sábado. Si la apagás, vuelve el
+            generador anterior. En el Generador elegís también desde qué mes compensa lo acumulado.
+          </li>
           <li>Siempre manda lo que pidieron, salvo que sea imposible.</li>
         </ul>
       </Section>

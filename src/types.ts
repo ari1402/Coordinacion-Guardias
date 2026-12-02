@@ -74,6 +74,13 @@ export interface MonthRules {
    * las que todavía no tuvieron uno lo tienen libre.
    */
   findeLargoPorTurnos: boolean;
+  /**
+   * Repartir según el reporte de reparto: lo parejo teniendo en cuenta los
+   * meses de vacaciones, findes libres parejos ("x de y"), evitar findes
+   * seguidos y rotar quién repite sábado cuando no alcanzan. Apagado = el
+   * generador de antes.
+   */
+  equidadReporte: boolean;
 }
 
 /**
@@ -555,4 +562,6 @@ export interface EquityCounters {
   fiestas: number;
   /** De los feriados, cuántos son de las fiestas (para mostrarlos aparte). */
   feriadosFiestas: number;
+  /** Meses en que le tocaron 2 o más sábados (cuando no alcanza para que cada una tenga uno). */
+  mesesSabadoDoble: number;
 }
