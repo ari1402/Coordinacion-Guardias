@@ -551,4 +551,8 @@ export interface EquityCounters {
   findesSeguidos: number;
   /** Guardias con menos de 5 días desde la anterior. */
   descansosCortos: number;
+  /** Guardias de Navidad y Año Nuevo (24, 25, 31/12, 1/1 y los no hábiles pegados). No cuentan como vie/sáb/dom. */
+  fiestas: number;
+  /** De los feriados, cuántos son de las fiestas (para mostrarlos aparte). */
+  feriadosFiestas: number;
 }

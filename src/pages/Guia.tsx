@@ -174,10 +174,11 @@ function GuiaTodas() {
           sábados, feriados, findes libres, etc. tiene cada una. El generador usa ese acumulado para compensar mes a mes:
         </p>
         <p>
-          En <b>Métricas</b> (Reporte de reparto) elegís el período tocando los meses (por ejemplo “Sin enero ni febrero”). Arriba
-          dice, para cada cosa, si está <b>parejo</b> (nadie se aleja más de 1 de lo que le toca) y a quién le tocó peor o mejor.
-          Si alguien estuvo de vacaciones, le toca proporcionalmente menos. Abajo están el detalle por persona y la{' '}
-          <b>rotación de findes</b>: una grilla con cada finde y qué días trabajó cada una, para ver que los sábados roten.
+          En <b>Métricas</b> (Reporte de reparto) elegís los meses (por ejemplo “Sin enero ni febrero”). La <b>planilla</b> muestra
+          guardias, viernes, sábados, domingos, feriados, fiestas y findes libres de cada una, y debajo cuánto se aleja de lo parejo
+          (“2 de más”, “1 de menos”; si alguien tuvo vacaciones, se tiene en cuenta). Tocando un nombre ves sus findes uno por uno con
+          el motivo. <b>Mes por mes</b> muestra cómo va rotando. Navidad y Año Nuevo van aparte (🎄 Fiestas): no cuentan como
+          viernes, sábados ni domingos.
         </p>
         <ul>
           <li>Reparte parejo: guardias totales, sábados y preferiados, feriados, viernes y domingos.</li>

@@ -241,6 +241,17 @@ export function isSpecialHolidayBlock(block: { eve: string; days: string[] }): b
 }
 
 /**
+ * Día de las fiestas (Navidad o Año Nuevo): el 24, 25, 31/12 y 1/1, y los días
+ * no hábiles pegados a ellos (p. ej. el sábado 26 y domingo 27 de un
+ * Navidad viernes). No son un finde común: se cuentan aparte.
+ */
+export function isFiestaDay(dateISO: string, isHoliday: (d: string) => boolean): boolean {
+  if (['12-24', '12-25', '12-31', '01-01'].includes(dateISO.slice(5))) return true;
+  if (isBusinessDay(dateISO, isHoliday)) return false;
+  return isSpecialHolidayBlock(weekendBlock(dateISO, isHoliday));
+}
+
+/**
  * ¿El finde quedó libre? Cuenta como libre si no hay guardia viernes (a la
  * noche), sábado ni domingo, aunque trabaje el lunes o martes feriado de un
  * finde largo. `full`: libre entero, desde la noche anterior hasta el último

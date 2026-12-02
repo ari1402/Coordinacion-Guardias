@@ -489,5 +489,11 @@ describe('findes libres: regla nueva', () => {
     const c = computeEquityCounters('x', slots.map((s) => ({ id: s.date, date: s.date, slotIndex: 0, assignedResidentId: 'x', actualResidentId: 'x', status: 'programada' as const, createdAt: '' })), dic);
     expect(c.findesLibresA).toBe(2);
     expect(c.findesLibresComunes).toBe(2);
+    // Navidad (jue 24 a dom 27) va aparte: el 24 y el sáb 26 no suman a jueves ni sábados.
+    expect(c.fiestas).toBe(2);
+    expect(c.sabados).toBe(0);
+    expect(c.jueves).toBe(0);
+    expect(c.feriadosFiestas).toBe(1);
+    expect(c.feriados).toBe(2); // 7/12 y 24/12 (el generador sigue contando el 24 como feriado)
   });
 });

@@ -1,134 +1,147 @@
-import clsx from 'clsx';
-import { useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Card, Dot, PageHeader } from '../components/ui';
-import { useAllShifts, useCalendarData, useRequests, useResidents, useRotations } from '../hooks/data';
-import { awayMonths } from '../lib/rotations';
-import { useColors } from '../hooks/useColors';
-import { addDaysISO, isoWeekday, isSpecialHolidayBlock, monthLabel, resolveMonths, weekendBlock } from '../lib/dates';
-import { computeAllEquityCounters, monthsWithShifts } from '../lib/equity';
-import { SERIES_VARS } from '../lib/palette';
-import type { EquityCounters, Resident } from '../types';
+import clsx from "clsx";
+import { Fragment, useMemo, useState } from "react";
+import { Card, Dot, PageHeader } from "../components/ui";
+import {
+  useAllShifts,
+  useCalendarData,
+  useResidents,
+  useRotations,
+} from "../hooks/data";
+import { awayMonths } from "../lib/rotations";
+import { useColors } from "../hooks/useColors";
+import {
+  isoWeekday,
+  monthLabel,
+  resolveMonths,
+  shortDateLabel,
+} from "../lib/dates";
+import {
+  computeAllEquityCounters,
+  monthsWithShifts,
+  weekendDetails,
+  type WeekendDetail,
+} from "../lib/equity";
+import type { EquityCounters, Resident, ResolvedDay, Shift } from "../types";
 
 /*
- * Reporte de reparto. Se elige el período (meses sueltos, p. ej. sin enero ni
- * febrero) y todo se compara contra lo que "le toca" a cada una: si alguien
- * estuvo de vacaciones un mes, le toca proporcionalmente menos.
+ * Reporte de reparto. Se eligen los meses y cada número se compara con lo
+ * "parejo": lo que le tocaría a cada una si todo se repartiera igual, según
+ * los meses que trabajó (vacaciones) o los findes que podía tener libres.
+ * Navidad y Año Nuevo van aparte ("Fiestas"): no cuentan como vie/sáb/dom.
  */
 
-type Sense = 'burden' | 'benefit';
-type Base = 'meses' | 'findes' | 'largos';
+type Sense = "carga" | "beneficio";
+type Base = "meses" | "findes";
 
-interface Metric {
+interface Col {
   key: string;
   label: string;
+  short: string;
   sense: Sense;
-  /** Contra qué se reparte: meses trabajados, findes posibles o findes largos posibles. */
   base: Base;
   explain: string;
   value: (c: EquityCounters) => number;
 }
 
-const METRICS: Metric[] = [
-  { key: 'total', label: 'Guardias', sense: 'burden', base: 'meses', explain: 'Cantidad total de guardias.', value: (c) => c.totalGuardias },
-  { key: 'vie', label: 'Viernes', sense: 'burden', base: 'meses', explain: 'Guardias de viernes.', value: (c) => c.viernes },
-  { key: 'sab', label: 'Sábados', sense: 'burden', base: 'meses', explain: 'Guardias de sábado. Lo ideal es rotarlos: que no le toquen siempre a la misma.', value: (c) => c.sabados },
-  { key: 'dom', label: 'Domingos', sense: 'burden', base: 'meses', explain: 'Guardias de domingo.', value: (c) => c.domingos },
-  { key: 'fer', label: 'Feriados', sense: 'burden', base: 'meses', explain: 'Guardias en día feriado.', value: (c) => c.feriados },
-  { key: 'sabpref', label: 'Sáb + preferiado', sense: 'burden', base: 'meses', explain: 'Sábados más vísperas de feriado (pesan igual).', value: (c) => c.sabadosYPreferiados },
+const MAIN: Col[] = [
   {
-    key: 'comp',
-    label: 'Jueves feliz + XL',
-    sense: 'benefit',
-    base: 'meses',
-    explain: 'Jueves que dejan el finde libre (jueves feliz) o el finde largo libre (finde XL). Compensan los sábados.',
-    value: (c) => c.juevesFelices + c.findesXL,
+    key: "total",
+    label: "Guardias",
+    short: "Guardias",
+    sense: "carga",
+    base: "meses",
+    explain: "Guardias totales.",
+    value: (c) => c.totalGuardias,
   },
   {
-    key: 'sabsin',
-    label: 'Sábados sin compensar',
-    sense: 'burden',
-    base: 'meses',
-    explain: 'Sábados que en su mes no tuvieron un jueves feliz o finde XL que los compense.',
-    value: (c) => c.sabadosSinCompensar,
+    key: "vie",
+    label: "Viernes",
+    short: "Vie",
+    sense: "carga",
+    base: "meses",
+    explain: "Guardias de viernes (sin contar las fiestas).",
+    value: (c) => c.viernes,
   },
   {
-    key: 'libres',
-    label: 'Findes libres',
-    sense: 'benefit',
-    base: 'findes',
-    explain: 'Findes sin guardia viernes, sábado ni domingo (aunque trabaje el feriado de un finde largo).',
+    key: "sab",
+    label: "Sábados",
+    short: "Sáb",
+    sense: "carga",
+    base: "meses",
+    explain: "Guardias de sábado (sin contar las fiestas).",
+    value: (c) => c.sabados,
+  },
+  {
+    key: "dom",
+    label: "Domingos",
+    short: "Dom",
+    sense: "carga",
+    base: "meses",
+    explain: "Guardias de domingo (sin contar las fiestas).",
+    value: (c) => c.domingos,
+  },
+  {
+    key: "fer",
+    label: "Feriados",
+    short: "Feriados",
+    sense: "carga",
+    base: "meses",
+    explain: "Guardias en feriado (sin contar las fiestas).",
+    value: (c) => c.feriados - c.feriadosFiestas,
+  },
+  {
+    key: "fiestas",
+    label: "Fiestas",
+    short: "🎄 Fiestas",
+    sense: "carga",
+    base: "meses",
+    explain: "Navidad y Año Nuevo: 24, 25, 31/12, 1/1 y el finde pegado.",
+    value: (c) => c.fiestas,
+  },
+  {
+    key: "libres",
+    label: "Findes libres",
+    short: "Findes libres",
+    sense: "beneficio",
+    base: "findes",
+    explain: "Findes sin guardia viernes, sábado ni domingo.",
     value: (c) => c.findesLibresA,
-  },
-  {
-    key: 'largos',
-    label: 'Findes largos libres',
-    sense: 'benefit',
-    base: 'largos',
-    explain: 'Findes largos libres enteros, desde la noche anterior hasta el último feriado (o con finde XL).',
-    value: (c) => c.findesLibresLargos + c.findesXL,
-  },
-  {
-    key: 'seguidos',
-    label: 'Findes seguidos trabajados',
-    sense: 'burden',
-    base: 'meses',
-    explain: 'Veces que trabajó un finde y también el de la semana siguiente.',
-    value: (c) => c.findesSeguidos,
-  },
-  {
-    key: 'cortos',
-    label: 'Descansos cortos',
-    sense: 'burden',
-    base: 'meses',
-    explain: 'Guardias con menos de 5 días desde la anterior.',
-    value: (c) => c.descansosCortos,
   },
 ];
 
-const baseOf = (c: EquityCounters | undefined, base: Base) =>
-  !c ? 0 : base === 'meses' ? c.mesesDisponibles : base === 'findes' ? c.findesPosibles : c.findesLargosPosibles;
-
-/** Lo que le toca a cada una: el total del grupo repartido según su base (meses, findes posibles…). */
-function expectedShares(m: Metric, ids: string[], counters: Record<string, EquityCounters>) {
-  const total = ids.reduce((a, id) => a + m.value(counters[id]), 0);
-  const bases = ids.map((id) => baseOf(counters[id], m.base));
-  const sumBase = bases.reduce((a, b) => a + b, 0);
-  return Object.fromEntries(ids.map((id, i) => [id, sumBase ? (total * bases[i]) / sumBase : 0]));
+/** Lo parejo para cada una: el total del grupo repartido según sus meses (o findes posibles). */
+function fairShare(
+  col: Col,
+  ids: string[],
+  counters: Record<string, EquityCounters>,
+): Record<string, number> {
+  const base = (id: string) =>
+    (col.base === "meses"
+      ? counters[id]?.mesesDisponibles
+      : counters[id]?.findesPosibles) ?? 0;
+  const total = ids.reduce(
+    (a, id) => a + (counters[id] ? col.value(counters[id]) : 0),
+    0,
+  );
+  const sumBase = ids.reduce((a, id) => a + base(id), 0);
+  return Object.fromEntries(
+    ids.map((id) => [id, sumBase ? (total * base(id)) / sumBase : 0]),
+  );
 }
 
-const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
-
-/** "Ana (5, +2) y 2 más": las 3 más alejadas de lo parejo. */
-function people(list: { r: Resident; v: number; dev: number }[]) {
-  const shown = list.slice(0, 3).map((d) => `${d.r.shortName} (${d.v}, ${d.dev > 0 ? '+' : ''}${fmt(d.dev)})`);
-  return shown.join(', ') + (list.length > 3 ? ` y ${list.length - 3} más` : '');
+/** "2 de más" / "1 de menos", y si eso es peor (rojo) o mejor (verde) para ella. */
+function offWord(
+  value: number,
+  fair: number,
+  sense: Sense,
+): { text: string; worse: boolean } | null {
+  const r = Math.round(value - fair);
+  if (r === 0) return null;
+  const text = r > 0 ? `${r} de más` : `${-r} de menos`;
+  return { text, worse: sense === "carga" ? r > 0 : r < 0 };
 }
 
-const STACK = [
-  { key: 'lunAMie', label: 'Lun–Mié' },
-  { key: 'jueves', label: 'Jueves' },
-  { key: 'viernes', label: 'Viernes' },
-  { key: 'sabados', label: 'Sábado' },
-  { key: 'domingos', label: 'Domingo' },
-] as const;
-
-const tooltipStyle = {
-  background: 'var(--surface)',
-  border: '1px solid var(--border)',
-  borderRadius: 10,
-  fontSize: 12,
-};
-
-const WD_LETTER = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-// Props fijas de los gráficos (objetos estables entre renders).
-const BAR_MARGIN = { top: 4, right: 8, left: -18, bottom: 0 };
-const LINE_MARGIN = { top: 4, right: 12, left: -18, bottom: 0 };
-const LEGEND_STYLE = { fontSize: 12 };
-const TICK = { fontSize: 11, fill: 'var(--chart-muted)' };
-const CURSOR = { fill: 'var(--surface-2)' };
-const DOT = { r: 3 };
-const stackSorter = (item: { value?: unknown }) => STACK.findIndex((s) => s.label === item.value);
+const WD_LETTER = ["L", "M", "X", "J", "V", "S", "D"];
 
 export default function Metricas() {
   const { residents } = useResidents();
@@ -137,61 +150,41 @@ export default function Metricas() {
   const color = useColors(residents);
   const { shifts, loading } = useAllShifts();
   const { storedDays, monthConfigs } = useCalendarData();
-  const { requests } = useRequests();
 
-  const valid = useMemo(() => shifts.filter((s) => s.status !== 'cancelada'), [shifts]);
+  const valid = useMemo(
+    () => shifts.filter((s) => s.status !== "cancelada"),
+    [shifts],
+  );
   const months = useMemo(() => monthsWithShifts(valid), [valid]);
   const [picked, setPicked] = useState<Set<string> | null>(null); // null = todos
-  const selected = useMemo(() => months.filter((m) => !picked || picked.has(m)), [months, picked]);
+  const selected = useMemo(
+    () => months.filter((m) => !picked || picked.has(m)),
+    [months, picked],
+  );
   const sel = useMemo(() => new Set(selected), [selected]);
 
   const away = useMemo(() => awayMonths(rotations), [rotations]);
-  const holidays = useMemo(() => new Set(storedDays.filter((d) => d.isHoliday).map((d) => d.date)), [storedDays]);
-  const periodShifts = useMemo(() => valid.filter((s) => sel.has(s.date.slice(0, 7))), [valid, sel]);
-  const days = useMemo(() => resolveMonths(selected, storedDays, monthConfigs), [selected, storedDays, monthConfigs]);
+  const holidays = useMemo(
+    () => new Set(storedDays.filter((d) => d.isHoliday).map((d) => d.date)),
+    [storedDays],
+  );
   const ids = useMemo(() => active.map((r) => r.id), [active]);
+  const days = useMemo(
+    () => resolveMonths(selected, storedDays, monthConfigs),
+    [selected, storedDays, monthConfigs],
+  );
   const counters = useMemo(
-    () => computeAllEquityCounters(ids, periodShifts, days, { away, context: valid, holidays }),
-    [ids, periodShifts, days, away, valid, holidays],
-  );
-
-  const monthsDiffer = new Set(active.map((r) => counters[r.id]?.mesesDisponibles)).size > 1;
-  const periodRequests = requests.filter((r) => r.dates.some((d) => sel.has(d.slice(0, 7))));
-  const resolved = periodRequests.filter((r) => r.status !== 'pendiente');
-  const accepted = resolved.filter((r) => r.status === 'aceptado' || r.status === 'parcial');
-  const sinDormir = active.reduce((a, r) => a + (counters[r.id]?.sinDormir ?? 0), 0);
-  const reportes = active.reduce((a, r) => a + (counters[r.id]?.conReporteSueno ?? 0), 0);
-
-  const summary = METRICS.map((m) => {
-    const exp = expectedShares(m, ids, counters);
-    const devs = active.map((r) => ({ r, v: m.value(counters[r.id]), dev: m.value(counters[r.id]) - exp[r.id] }));
-    const worst = Math.max(0, ...devs.map((d) => Math.abs(d.dev)));
-    // "Peor" para una carga = más de lo que le toca; para un beneficio = menos.
-    const sorted = [...devs].sort((a, b) => (m.sense === 'burden' ? b.dev - a.dev : a.dev - b.dev));
-    return { m, exp, devs, ok: worst < 1, worseOff: sorted.filter((d) => Math.abs(d.dev) >= 1 && (m.sense === 'burden' ? d.dev > 0 : d.dev < 0)), betterOff: [...sorted].reverse().filter((d) => Math.abs(d.dev) >= 1 && (m.sense === 'burden' ? d.dev < 0 : d.dev > 0)) };
-  });
-  const okCount = summary.filter((s) => s.ok).length;
-
-  // Memorizado: los gráficos entran en un bucle si reciben un arreglo nuevo en cada render.
-  const stackData = useMemo(
     () =>
-      active.map((r) => ({
-        name: r.shortName,
-        ...Object.fromEntries(STACK.map((s) => [s.key, counters[r.id]?.[s.key] ?? 0])),
-      })),
-    [active, counters],
+      computeAllEquityCounters(
+        ids,
+        valid.filter((s) => sel.has(s.date.slice(0, 7))),
+        days,
+        { away, context: valid, holidays },
+      ),
+    [ids, valid, sel, days, away, holidays],
   );
-
-  const cumulative = useMemo(
-    () =>
-      selected.map((m) => ({
-        month: monthLabel(m).split(' ')[0].slice(0, 3),
-        ...Object.fromEntries(
-          active.map((r) => [r.shortName, valid.filter((s) => sel.has(s.date.slice(0, 7)) && s.date.slice(0, 7) <= m && s.actualResidentId === r.id).length]),
-        ),
-      })),
-    [selected, valid, active, sel],
-  );
+  const monthsDiffer =
+    new Set(active.map((r) => counters[r.id]?.mesesDisponibles)).size > 1;
 
   const toggle = (m: string) => {
     const next = new Set(picked ?? months);
@@ -203,27 +196,33 @@ export default function Metricas() {
     const next = new Set(months.filter(fn));
     setPicked(next.size === months.length ? null : next);
   };
-  const isPreset = (fn: (m: string) => boolean) => months.every((m) => fn(m) === sel.has(m));
-  const noJanFeb = (m: string) => !['01', '02'].includes(m.slice(5));
+  const isPreset = (fn: (m: string) => boolean) =>
+    months.every((m) => fn(m) === sel.has(m));
+  const noJanFeb = (m: string) => !["01", "02"].includes(m.slice(5));
   const last3 = (m: string) => months.slice(-3).includes(m);
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Reporte de reparto" subtitle="Cómo se vienen repartiendo las guardias, en el período que elijas. Todo con datos concretos." />
+      <PageHeader
+        title="Reporte de reparto"
+        subtitle="Cómo se vienen repartiendo las guardias en los meses que elijas."
+      />
 
-      <Card title="Período" subtitle="Tocá los meses para sumarlos o sacarlos del reporte.">
+      <Card title="Período" subtitle="Tocá los meses para sumarlos o sacarlos.">
         <div className="flex flex-wrap gap-1.5 mb-2">
           {[
-            { label: 'Todo', fn: () => true },
-            { label: 'Sin enero ni febrero', fn: noJanFeb },
-            { label: 'Últimos 3 meses', fn: last3 },
+            { label: "Todo", fn: () => true },
+            { label: "Sin enero ni febrero", fn: noJanFeb },
+            { label: "Últimos 3 meses", fn: last3 },
           ].map((p) => (
             <button
               key={p.label}
               onClick={() => preset(p.fn)}
               className={clsx(
-                'px-3 py-1.5 rounded-full text-xs border',
-                isPreset(p.fn) ? 'bg-accent text-accent-contrast border-accent' : 'border-border text-text-dim',
+                "px-3 py-1.5 rounded-full text-xs border",
+                isPreset(p.fn)
+                  ? "bg-accent text-accent-contrast border-accent"
+                  : "border-border text-text-dim",
               )}
             >
               {p.label}
@@ -236,20 +235,16 @@ export default function Metricas() {
               key={m}
               onClick={() => toggle(m)}
               className={clsx(
-                'px-2.5 py-1 rounded-lg text-xs border',
-                sel.has(m) ? 'bg-accent-soft border-accent text-accent' : 'border-border text-text-dim line-through',
+                "px-2.5 py-1 rounded-lg text-xs border",
+                sel.has(m)
+                  ? "bg-accent-soft border-accent text-accent"
+                  : "border-border text-text-dim line-through",
               )}
             >
               {monthLabel(m)}
             </button>
           ))}
         </div>
-        {monthsDiffer && (
-          <p className="text-xs text-text-dim mt-2">
-            En este período no todas tuvieron los mismos meses de guardia (vacaciones). Por eso todo se compara contra lo que{' '}
-            <b>le toca a cada una</b> según los meses que trabajó, no contra el número bruto.
-          </p>
-        )}
       </Card>
 
       {loading ? (
@@ -258,146 +253,96 @@ export default function Metricas() {
         <p className="text-sm text-text-dim">Elegí al menos un mes.</p>
       ) : (
         <>
-          <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-            <Kpi label="Guardias en el período" value={periodShifts.length} hint={`${selected.length} mes${selected.length === 1 ? '' : 'es'}`} />
-            <Kpi
-              label="¿Está parejo?"
-              value={`${okCount}/${summary.length}`}
-              hint={okCount === summary.length ? 'todo dentro de ±1 ✓' : 'aspectos parejos (±1)'}
+          <Card
+            title="Planilla"
+            subtitle="Debajo de cada número: cuánto se aleja de lo parejo. Rojo = le tocó peor, verde = le tocó mejor. Tocá un nombre para ver sus findes uno por uno, con el motivo."
+          >
+            <MainTable
+              active={active}
+              counters={counters}
+              color={color}
+              monthsDiffer={monthsDiffer}
+              days={days}
+              valid={valid}
+              away={away}
+              holidays={holidays}
             />
-            <Kpi label="Pedidos aceptados" value={resolved.length ? `${accepted.length}/${resolved.length}` : '—'} hint={`${periodRequests.length - resolved.length} pendiente(s)`} />
-            <Kpi label="Noches sin dormir" value={sinDormir} hint={`sobre ${reportes} guardia(s) con reporte`} />
-          </div>
-
-          <Card
-            title="¿Está parejo?"
-            subtitle="Para cada cosa: lo que le tocó a cada una contra lo que le tocaría si fuera perfectamente parejo. Está parejo si nadie se aleja más de 1."
-          >
-            <ul className="flex flex-col divide-y divide-border">
-              {summary.map(({ m, devs, ok, worseOff, betterOff }) => {
-                const vals = devs.map((d) => d.v);
-                return (
-                  <li key={m.key} className="py-2.5 flex flex-col gap-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium">
-                          {ok ? '✅' : '⚠️'} {m.label}
-                        </p>
-                        <p className="text-xs text-text-dim">{m.explain}</p>
-                      </div>
-                      <span className="text-xs text-text-dim whitespace-nowrap tabular-nums">
-                        {Math.min(...vals)}–{Math.max(...vals)}
-                      </span>
-                    </div>
-                    {!ok && (
-                      <p className="text-xs">
-                        {worseOff.length > 0 && (
-                          <span className="text-danger">
-                            Le tocó peor a {people(worseOff)}
-                          </span>
-                        )}
-                        {worseOff.length > 0 && betterOff.length > 0 && ' · '}
-                        {betterOff.length > 0 && (
-                          <span className="text-ok">
-                            mejor a {people(betterOff)}
-                          </span>
-                        )}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            {monthsDiffer && (
+              <p className="text-xs text-text-dim mt-2">
+                No todas trabajaron los mismos meses (vacaciones): lo parejo de
+                cada una se calcula según sus meses de guardia y los findes que
+                podía tener libres.
+              </p>
+            )}
           </Card>
 
           <Card
-            title="Detalle por persona"
-            subtitle="Verde = le tocó mejor que lo parejo, rojo = peor (más intenso = más lejos). Pasá el dedo o el mouse por una celda para ver lo que le tocaría."
+            title="Mes por mes"
+            subtitle="Elegí qué ver. Así se ve si va rotando (por ejemplo, que los sábados no le toquen siempre a la misma)."
           >
-            <PersonTable active={active} counters={counters} color={color} summary={summary} />
+            <MonthByMonth
+              active={active}
+              selected={selected}
+              valid={valid}
+              storedDays={storedDays}
+              monthConfigs={monthConfigs}
+              away={away}
+              holidays={holidays}
+              color={color}
+            />
           </Card>
 
           <Card
-            title="Rotación de findes"
-            subtitle="Cada columna es un finde (por su sábado). Las letras dicen qué días trabajó: V viernes, S sábado, D domingo, y el feriado si es finde largo. Vacío = finde libre."
+            title="Findes, uno por uno"
+            subtitle="Cada columna es un finde. Las letras son los días que trabajó (V, S, D, F = feriado). Verde = libre. 🎄 = fiestas (no cuentan)."
           >
-            <WeekendGrid active={active} days={days} valid={valid} away={away} holidays={holidays} color={color} />
+            <WeekendGrid
+              active={active}
+              days={days}
+              valid={valid}
+              away={away}
+              holidays={holidays}
+              color={color}
+            />
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card title="¿Qué días le tocan a cada una?" subtitle="Composición de las guardias por día de la semana">
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={stackData} margin={BAR_MARGIN} barCategoryGap={12}>
-                  <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-                  <XAxis dataKey="name" tick={TICK} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={TICK} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={tooltipStyle} cursor={CURSOR} />
-                  <Legend wrapperStyle={LEGEND_STYLE} itemSorter={stackSorter} />
-                  {STACK.map((s, i) => (
-                    <Bar
-                      key={s.key}
-                      dataKey={s.key}
-                      name={s.label}
-                      stackId="a"
-                      fill={SERIES_VARS[i]}
-                      stroke="var(--surface)"
-                      strokeWidth={1}
-                      radius={i === STACK.length - 1 ? [4, 4, 0, 0] : 0}
-                      maxBarSize={40}
-                    />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            </Card>
-
-            <Card title="Guardias acumuladas mes a mes" subtitle="Si las líneas se separan, alguien viene cargando más (en los meses elegidos)">
-              {cumulative.length < 2 ? (
-                <p className="text-sm text-text-dim py-10 text-center">Aparece cuando el período tiene al menos 2 meses.</p>
-              ) : (
-                <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={cumulative} margin={LINE_MARGIN}>
-                    <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-                    <XAxis dataKey="month" tick={TICK} axisLine={false} tickLine={false} />
-                    <YAxis allowDecimals={false} tick={TICK} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Legend wrapperStyle={LEGEND_STYLE} />
-                    {active.map((r) => (
-                      <Line key={r.id} type="monotone" dataKey={r.shortName} stroke={color(r.id)} strokeWidth={2} dot={DOT} />
-                    ))}
-                  </LineChart>
-                </ResponsiveContainer>
-              )}
-            </Card>
-          </div>
+          <details className="bg-surface border border-border rounded-2xl p-4">
+            <summary className="cursor-pointer text-sm font-semibold">
+              Más métricas
+            </summary>
+            <ExtraTable active={active} counters={counters} color={color} />
+          </details>
 
           <Card title="Cómo se cuenta cada cosa">
             <ul className="text-sm flex flex-col gap-1.5 list-disc pl-5">
               <li>
-                <b>Lo parejo</b>: se suma lo de todas y se reparte según los meses que trabajó cada una (o según los findes que podía
-                tener libres, para los findes). La diferencia entre lo que le tocó y eso es el “+1” o “−1” que ves.
+                <b>Lo parejo</b>: se suma lo de todas y se reparte en partes
+                iguales (si alguien tuvo vacaciones, según los meses que
+                trabajó). “2 de más” quiere decir que le tocaron 2 más que eso.
               </li>
               <li>
-                <b>Finde libre</b>: sin guardia viernes (a la noche), sábado ni domingo. Si trabaja solo el lunes o martes feriado de un
-                finde largo, igual cuenta como finde libre.
+                <b>Finde libre</b>: no hizo guardia ni el viernes, ni el sábado,
+                ni el domingo. Si solo trabajó el lunes o martes feriado de un
+                finde largo, igual es libre.
               </li>
               <li>
-                <b>Finde largo libre</b>: libre entero, desde la noche anterior hasta el último feriado. El finde XL (guardia el jueves
-                antes de un finde largo) también cuenta.
+                <b>Finde largo libre</b>: libre entero, desde la noche anterior
+                hasta el último feriado.
               </li>
               <li>
-                <b>Findes posibles</b>: los findes del período sin contar meses de vacaciones, Navidad ni Año Nuevo.
+                <b>Findes posibles</b>: los findes del período, sin los meses de
+                vacaciones ni Navidad y Año Nuevo.
               </li>
               <li>
-                <b>Jueves feliz</b>: guardia de jueves que deja libre el finde (hasta el día hábil). <b>Finde XL</b>: jueves antes de un
-                finde largo.
+                <b>Fiestas</b> 🎄: el 24, 25, 31/12, 1/1 y el finde pegado a
+                esos días. No son un finde común, así que no suman a viernes,
+                sábados, domingos, feriados ni findes libres: van en su propia
+                columna.
               </li>
               <li>
-                <b>Preferiado</b>: víspera de feriado; pesa como un sábado.
+                Las guardias cuentan para quien la hizo de verdad (si hubo un
+                cambio, para quien la tomó).
               </li>
-              <li>
-                <b>Descanso corto</b>: menos de 5 días desde la guardia anterior (aunque la anterior sea de otro mes).
-              </li>
-              <li>Las guardias cuentan para quien la hizo de verdad (si hubo un cambio, para quien la tomó).</li>
             </ul>
           </Card>
         </>
@@ -406,141 +351,402 @@ export default function Metricas() {
   );
 }
 
-type SummaryRow = { m: Metric; exp: Record<string, number> };
-
-function heat(dev: number, sense: Sense) {
-  if (Math.abs(dev) < 1) return undefined;
-  const favorable = sense === 'benefit' ? dev > 0 : dev < 0;
-  const pct = Math.round(14 + 26 * Math.min(1, (Math.abs(dev) - 1) / 2));
-  return { background: `color-mix(in srgb, ${favorable ? 'var(--ok)' : 'var(--danger)'} ${pct}%, transparent)` };
+function Name({ r, color }: { r: Resident; color: (id: string) => string }) {
+  return (
+    <span className="flex items-center gap-1.5 font-medium whitespace-nowrap">
+      <Dot color={color(r.id)} />
+      {r.shortName}
+    </span>
+  );
 }
 
-function PersonTable({
+function MainTable({
   active,
   counters,
   color,
-  summary,
+  monthsDiffer,
+  days,
+  valid,
+  away,
+  holidays,
 }: {
   active: Resident[];
   counters: Record<string, EquityCounters>;
   color: (id: string) => string;
-  summary: SummaryRow[];
+  monthsDiffer: boolean;
+  days: ResolvedDay[];
+  valid: Shift[];
+  away: Record<string, Set<string>>;
+  holidays: Set<string>;
 }) {
-  const expOf = (key: string, id: string) => summary.find((s) => s.m.key === key)!.exp[id];
-  const metric = (key: string) => METRICS.find((m) => m.key === key)!;
-  const groups: { title: string; cols: { label: string; title: string; key?: string; show: (c: EquityCounters) => string }[] }[] = [
-    {
-      title: 'Cantidad',
-      cols: [
-        { label: 'Meses', title: 'Meses con guardias en el período (sin vacaciones)', show: (c) => String(c.mesesDisponibles) },
-        { label: 'Total', title: 'Guardias totales', key: 'total', show: (c) => String(c.totalGuardias) },
-        {
-          label: 'Por mes',
-          title: 'Guardias por mes trabajado',
-          show: (c) => (c.mesesDisponibles ? (c.totalGuardias / c.mesesDisponibles).toFixed(1) : '—'),
-        },
-      ],
-    },
-    {
-      title: 'Días',
-      cols: [
-        { label: 'Lun–Mié', title: 'Lunes a miércoles', show: (c) => String(c.lunAMie) },
-        { label: 'Jue', title: 'Jueves', show: (c) => String(c.jueves) },
-        { label: 'Vie', title: 'Viernes', key: 'vie', show: (c) => String(c.viernes) },
-        { label: 'Sáb', title: 'Sábados', key: 'sab', show: (c) => String(c.sabados) },
-        { label: 'Dom', title: 'Domingos', key: 'dom', show: (c) => String(c.domingos) },
-        { label: 'Fer', title: 'Feriados', key: 'fer', show: (c) => String(c.feriados) },
-        { label: 'Pref', title: 'Preferiados (vísperas de feriado)', show: (c) => String(c.preferiados) },
-      ],
-    },
-    {
-      title: 'Compensación',
-      cols: [
-        { label: 'J. feliz', title: 'Jueves feliz', show: (c) => String(c.juevesFelices) },
-        { label: 'XL', title: 'Finde XL', show: (c) => String(c.findesXL) },
-        { label: 'Sáb s/comp', title: 'Sábados sin compensar', key: 'sabsin', show: (c) => String(c.sabadosSinCompensar) },
-      ],
-    },
-    {
-      title: 'Findes',
-      cols: [
-        { label: 'Libres', title: 'Findes libres de los posibles', key: 'libres', show: (c) => `${c.findesLibresA}/${c.findesPosibles}` },
-        {
-          label: 'Largos libres',
-          title: 'Findes largos libres (con XL) de los findes largos posibles',
-          key: 'largos',
-          show: (c) => `${c.findesLibresLargos + c.findesXL}/${c.findesLargosPosibles}`,
-        },
-        { label: 'Seguidos', title: 'Findes trabajados en semanas seguidas', key: 'seguidos', show: (c) => String(c.findesSeguidos) },
-      ],
-    },
-    {
-      title: 'Descanso',
-      cols: [
-        { label: 'Mín', title: 'Menor distancia entre dos guardias (días)', show: (c) => (c.distanciaMinima === null ? '—' : String(c.distanciaMinima)) },
-        { label: 'Prom', title: 'Distancia promedio entre guardias (días)', show: (c) => (c.distanciaPromedio === null ? '—' : c.distanciaPromedio.toFixed(1)) },
-        { label: 'Cortos', title: 'Guardias con menos de 5 días desde la anterior', key: 'cortos', show: (c) => String(c.descansosCortos) },
-        { label: 'Sin dormir', title: 'Guardias reportadas sin dormir', show: (c) => String(c.sinDormir) },
-      ],
-    },
-  ];
+  const ids = active.map((r) => r.id);
+  const fair = Object.fromEntries(
+    MAIN.map((c) => [c.key, fairShare(c, ids, counters)]),
+  );
+  const [open, setOpen] = useState<string | null>(null);
+  const details = (id: string) => (
+    <WeekendList
+      details={weekendDetails(id, days, valid, { away: away[id], holidays })}
+    />
+  );
   return (
-    <div className="overflow-x-auto -mx-1 px-1">
-      <table className="w-full text-sm min-w-[900px] border-separate border-spacing-0.5">
-        <thead>
-          <tr className="text-[11px] text-text-dim">
-            <th />
-            {groups.map((g) => (
-              <th key={g.title} colSpan={g.cols.length} className="font-medium pt-1 border-b border-border">
-                {g.title}
-              </th>
-            ))}
-          </tr>
-          <tr className="text-xs text-text-dim">
-            <th className="text-left font-medium p-1.5">R1</th>
-            {groups.flatMap((g) =>
-              g.cols.map((c) => (
-                <th key={g.title + c.label} className="font-medium p-1.5 text-right whitespace-nowrap" title={c.title}>
-                  {c.label}
+    <>
+      {/* Celular: una tarjeta por persona. */}
+      <div className="sm:hidden flex flex-col gap-2">
+        {active.map((r) => {
+          const c = counters[r.id];
+          if (!c) return null;
+          return (
+            <div key={r.id} className="rounded-xl bg-surface-2/60 p-2.5">
+              <button
+                onClick={() => setOpen(open === r.id ? null : r.id)}
+                className="flex items-center justify-between w-full mb-1.5"
+              >
+                <Name r={r} color={color} />
+                <span className="text-xs text-text-dim">
+                  {monthsDiffer && `${c.mesesDisponibles} meses · `}
+                  {open === r.id ? "ocultar findes ▴" : "ver findes ▾"}
+                </span>
+              </button>
+              <div className="grid grid-cols-4 gap-x-1 gap-y-2">
+                {MAIN.map((col) => {
+                  const v = col.value(c);
+                  const off = offWord(v, fair[col.key][r.id], col.sense);
+                  return (
+                    <div
+                      key={col.key}
+                      className={clsx(
+                        "text-center",
+                        col.key === "libres" && "col-span-2",
+                      )}
+                    >
+                      <div className="text-[10px] text-text-dim">
+                        {col.short}
+                      </div>
+                      <div className="tabular-nums font-semibold">
+                        {v}
+                        {col.key === "libres" && (
+                          <span className="text-text-dim font-normal text-xs">
+                            {" "}
+                            de {c.findesPosibles}
+                          </span>
+                        )}
+                      </div>
+                      {off && (
+                        <div
+                          className={clsx(
+                            "text-[10px]",
+                            off.worse ? "text-danger" : "text-ok",
+                          )}
+                        >
+                          {off.text}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {open === r.id && <div className="mt-2">{details(r.id)}</div>}
+            </div>
+          );
+        })}
+      </div>
+      {/* Tablet y compu: planilla. */}
+      <div className="hidden sm:block overflow-x-auto -mx-1 px-1">
+        <table className="w-full text-sm border-separate border-spacing-y-1">
+          <thead>
+            <tr className="text-xs text-text-dim">
+              <th className="text-left font-medium px-1.5">R1</th>
+              {monthsDiffer && (
+                <th className="font-medium px-1.5 text-center">Meses</th>
+              )}
+              {MAIN.map((c) => (
+                <th
+                  key={c.key}
+                  className="font-medium px-1.5 text-center whitespace-nowrap"
+                  title={c.explain}
+                >
+                  {c.short}
                 </th>
-              )),
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {active.map((r) => {
+              const c = counters[r.id];
+              if (!c) return null;
+              return (
+                <Fragment key={r.id}>
+                  <tr className="bg-surface-2/60">
+                    <td className="px-1.5 py-1.5 rounded-l-lg">
+                      <button
+                        onClick={() => setOpen(open === r.id ? null : r.id)}
+                        className="flex items-center gap-1 text-left"
+                      >
+                        <Name r={r} color={color} />
+                        <span className="text-text-dim text-xs">
+                          {open === r.id ? "▴" : "▾"}
+                        </span>
+                      </button>
+                    </td>
+                    {monthsDiffer && (
+                      <td className="px-1.5 text-center tabular-nums text-text-dim">
+                        {c.mesesDisponibles}
+                      </td>
+                    )}
+                    {MAIN.map((col, i) => {
+                      const v = col.value(c);
+                      const off = offWord(v, fair[col.key][r.id], col.sense);
+                      return (
+                        <td
+                          key={col.key}
+                          className={clsx(
+                            "px-1.5 py-1 text-center align-top",
+                            i === MAIN.length - 1 && "rounded-r-lg",
+                          )}
+                        >
+                          <div className="tabular-nums font-semibold">
+                            {v}
+                            {col.key === "libres" && (
+                              <span className="text-text-dim font-normal text-xs">
+                                {" "}
+                                de {c.findesPosibles}
+                              </span>
+                            )}
+                          </div>
+                          {off && (
+                            <div
+                              className={clsx(
+                                "text-[10px] whitespace-nowrap",
+                                off.worse ? "text-danger" : "text-ok",
+                              )}
+                            >
+                              {off.text}
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  {open === r.id && (
+                    <tr>
+                      <td colSpan={MAIN.length + 2} className="px-1.5 pb-2">
+                        {details(r.id)}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+const STATUS: Record<WeekendDetail["status"], { label: string; cls: string }> =
+  {
+    libre: { label: "Libre", cls: "bg-ok-soft text-ok" },
+    largo: { label: "Libre largo", cls: "bg-ok-soft text-ok" },
+    trabajado: { label: "Trabajó", cls: "bg-danger-soft text-danger" },
+    vacaciones: { label: "Vacaciones", cls: "bg-surface-2 text-text-dim" },
+    fiestas: {
+      label: "Fiestas (no cuenta)",
+      cls: "bg-surface-2 text-text-dim",
+    },
+  };
+
+/** Finde por finde, con el motivo. */
+function WeekendList({ details }: { details: WeekendDetail[] }) {
+  const counted = details.filter(
+    (d) => d.status !== "vacaciones" && d.status !== "fiestas",
+  );
+  const free = counted.filter(
+    (d) => d.status === "libre" || d.status === "largo",
+  ).length;
+  return (
+    <div className="rounded-lg border border-border p-2 text-xs flex flex-col gap-1">
+      <p className="text-text-dim">
+        {free} libre{free === 1 ? "" : "s"} de {counted.length} findes que
+        cuentan:
+      </p>
+      {details.map((d) => {
+        const s = STATUS[d.status];
+        const why =
+          d.status === "trabajado"
+            ? `hizo ${d.worked.map(shortDateLabel).join(", ")}`
+            : (d.status === "libre" || d.status === "largo") && d.worked.length
+              ? `solo hizo ${d.worked.map(shortDateLabel).join(", ")}, igual cuenta como libre`
+              : d.long && d.status === "libre"
+                ? "finde largo"
+                : "";
+        return (
+          <div key={d.sat} className="flex items-center gap-2 flex-wrap">
+            <span className="w-24 shrink-0 text-text-dim">
+              Sáb {Number(d.sat.slice(8))}/{Number(d.sat.slice(5, 7))}
+              {d.long ? " 🇦🇷" : ""}
+            </span>
+            <span
+              className={clsx("px-1.5 py-0.5 rounded-md font-medium", s.cls)}
+            >
+              {s.label}
+            </span>
+            {why && <span className="text-text-dim">{why}</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const MONTH_METRICS: {
+  key: string;
+  label: string;
+  value: (c: EquityCounters) => number;
+}[] = [
+  { key: "total", label: "Guardias", value: (c) => c.totalGuardias },
+  { key: "vie", label: "Viernes", value: (c) => c.viernes },
+  { key: "sab", label: "Sábados", value: (c) => c.sabados },
+  { key: "dom", label: "Domingos", value: (c) => c.domingos },
+  {
+    key: "fer",
+    label: "Feriados",
+    value: (c) => c.feriados - c.feriadosFiestas,
+  },
+  { key: "libres", label: "Findes libres", value: (c) => c.findesLibresA },
+];
+
+function MonthByMonth({
+  active,
+  selected,
+  valid,
+  storedDays,
+  monthConfigs,
+  away,
+  holidays,
+  color,
+}: {
+  active: Resident[];
+  selected: string[];
+  valid: Shift[];
+  storedDays: Parameters<typeof resolveMonths>[1];
+  monthConfigs: Parameters<typeof resolveMonths>[2];
+  away: Record<string, Set<string>>;
+  holidays: Set<string>;
+  color: (id: string) => string;
+}) {
+  const [metric, setMetric] = useState("sab");
+  const m = MONTH_METRICS.find((x) => x.key === metric)!;
+  const ids = active.map((r) => r.id);
+  const perMonth = useMemo(
+    () =>
+      selected.map((mk) => ({
+        mk,
+        c: computeAllEquityCounters(
+          ids,
+          valid.filter((s) => s.date.startsWith(mk)),
+          resolveMonths([mk], storedDays, monthConfigs),
+          {
+            away,
+            context: valid,
+            holidays,
+          },
+        ),
+      })),
+    [selected, valid, storedDays, monthConfigs, away, holidays, ids.join()],
+  );
+  return (
+    <>
+      <div className="flex flex-wrap gap-1.5 mb-3">
+        {MONTH_METRICS.map((x) => (
+          <button
+            key={x.key}
+            onClick={() => setMetric(x.key)}
+            className={clsx(
+              "px-3 py-1.5 rounded-full text-xs border",
+              metric === x.key
+                ? "bg-accent text-accent-contrast border-accent"
+                : "border-border text-text-dim",
             )}
-          </tr>
-        </thead>
-        <tbody>
-          {active.map((r) => {
-            const c = counters[r.id];
-            if (!c) return null;
-            return (
-              <tr key={r.id}>
-                <td className="p-1.5 whitespace-nowrap">
-                  <span className="flex items-center gap-2 font-medium">
-                    <Dot color={color(r.id)} />
-                    {r.shortName}
-                  </span>
-                </td>
-                {groups.flatMap((g) =>
-                  g.cols.map((col) => {
-                    const m = col.key ? metric(col.key) : null;
-                    const dev = m ? m.value(c) - expOf(m.key, r.id) : 0;
+          >
+            {x.label}
+          </button>
+        ))}
+      </div>
+      <div className="overflow-x-auto -mx-1 px-1">
+        <table className="text-sm border-separate border-spacing-0.5">
+          <thead>
+            <tr className="text-xs text-text-dim">
+              <th className="text-left font-medium p-1.5 sticky left-0 bg-surface">
+                R1
+              </th>
+              {perMonth.map(({ mk }) => (
+                <th
+                  key={mk}
+                  className="font-medium p-1.5 text-center whitespace-nowrap"
+                >
+                  {monthLabel(mk).split(" ")[0].slice(0, 3)} {mk.slice(2, 4)}
+                </th>
+              ))}
+              <th className="font-medium p-1.5 text-center">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {active.map((r) => {
+              let total = 0;
+              return (
+                <tr key={r.id}>
+                  <td className="p-1.5 sticky left-0 bg-surface">
+                    <Name r={r} color={color} />
+                  </td>
+                  {perMonth.map(({ mk, c }) => {
+                    if (away[r.id]?.has(mk)) {
+                      return (
+                        <td
+                          key={mk}
+                          className="p-1.5 text-center text-xs text-text-dim bg-surface-2 rounded-md"
+                        >
+                          vac
+                        </td>
+                      );
+                    }
+                    const v = c[r.id] ? m.value(c[r.id]) : 0;
+                    total += v;
+                    const vals = active
+                      .filter((x) => !away[x.id]?.has(mk))
+                      .map((x) => (c[x.id] ? m.value(c[x.id]) : 0));
+                    const max = Math.max(...vals);
+                    const min = Math.min(...vals);
                     return (
                       <td
-                        key={g.title + col.label}
-                        className="p-1.5 text-right tabular-nums rounded-md whitespace-nowrap"
-                        style={m ? heat(dev, m.sense) : undefined}
-                        title={m ? `${col.title}: ${m.value(c)} · parejo sería ${fmt(expOf(m.key, r.id))}` : col.title}
+                        key={mk}
+                        className={clsx(
+                          "p-1.5 text-center tabular-nums rounded-md min-w-[2.5rem]",
+                          max !== min &&
+                            v === max &&
+                            (metric === "libres"
+                              ? "bg-ok-soft text-ok font-semibold"
+                              : "bg-danger-soft text-danger font-semibold"),
+                        )}
                       >
-                        {col.show(c)}
+                        {v}
                       </td>
                     );
-                  }),
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  })}
+                  <td className="p-1.5 text-center tabular-nums font-semibold">
+                    {total}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-text-dim mt-1.5">
+        Marcado: quien más tuvo ese mes. vac = vacaciones.
+      </p>
+    </>
   );
 }
 
@@ -553,106 +759,235 @@ function WeekendGrid({
   color,
 }: {
   active: Resident[];
-  days: { date: string; weekday: number }[];
-  valid: { date: string; actualResidentId: string }[];
+  days: ResolvedDay[];
+  valid: Shift[];
   away: Record<string, Set<string>>;
   holidays: Set<string>;
   color: (id: string) => string;
 }) {
-  const isHoliday = (d: string) => holidays.has(d);
-  const weekends = days
-    .filter((d) => d.weekday === 5)
-    .map((d) => {
-      const block = weekendBlock(d.date, isHoliday);
-      const fri = addDaysISO(d.date, -1);
-      const span = [...new Set([fri, block.eve, ...block.days])].sort();
-      return { sat: d.date, span, special: isSpecialHolidayBlock(block), long: block.long };
-    });
-  const busy = new Map<string, Set<string>>();
-  for (const s of valid) (busy.get(s.actualResidentId) ?? busy.set(s.actualResidentId, new Set()).get(s.actualResidentId)!).add(s.date);
-
-  if (weekends.length === 0) return <p className="text-sm text-text-dim">No hay findes en el período.</p>;
+  const rows = active.map((r) => ({
+    r,
+    details: weekendDetails(r.id, days, valid, { away: away[r.id], holidays }),
+  }));
+  const weekends = rows[0]?.details ?? [];
+  if (weekends.length === 0)
+    return (
+      <p className="text-sm text-text-dim">No hay findes en el período.</p>
+    );
   return (
     <div className="overflow-x-auto -mx-1 px-1">
       <table className="text-xs border-separate border-spacing-0.5">
         <thead>
           <tr className="text-text-dim">
-            <th className="text-left font-medium p-1 sticky left-0 bg-surface">R1</th>
+            <th className="text-left font-medium p-1 sticky left-0 bg-surface">
+              R1
+            </th>
             {weekends.map((w) => (
-              <th key={w.sat} className="font-medium p-1 whitespace-nowrap" title={w.special ? 'Navidad / Año Nuevo: no cuenta' : w.long ? 'Finde largo' : ''}>
+              <th key={w.sat} className="font-medium p-1 whitespace-nowrap">
                 {Number(w.sat.slice(8))}/{Number(w.sat.slice(5, 7))}
-                {w.special ? ' 🎄' : w.long ? ' 🇦🇷' : ''}
+                {w.status === "fiestas" ? " 🎄" : w.long ? " 🇦🇷" : ""}
               </th>
             ))}
-            <th className="font-medium p-1 whitespace-nowrap">Sáb</th>
             <th className="font-medium p-1 whitespace-nowrap">Libres</th>
           </tr>
         </thead>
         <tbody>
-          {active.map((r) => {
-            const mine = busy.get(r.id) ?? new Set<string>();
-            let sats = 0;
-            let free = 0;
+          {rows.map(({ r, details }) => {
+            const counted = details.filter(
+              (d) => d.status !== "vacaciones" && d.status !== "fiestas",
+            );
+            const free = counted.filter(
+              (d) => d.status === "libre" || d.status === "largo",
+            ).length;
             return (
               <tr key={r.id}>
-                <td className="p-1 whitespace-nowrap sticky left-0 bg-surface">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <Dot color={color(r.id)} />
-                    {r.shortName}
-                  </span>
+                <td className="p-1 sticky left-0 bg-surface">
+                  <Name r={r} color={color} />
                 </td>
-                {weekends.map((w) => {
-                  if (away[r.id]?.has(w.sat.slice(0, 7))) {
+                {details.map((d) => {
+                  if (d.status === "vacaciones")
                     return (
-                      <td key={w.sat} className="p-1 text-center text-text-dim bg-surface-2 rounded" title="Vacaciones">
+                      <td
+                        key={d.sat}
+                        className="p-1 text-center text-text-dim bg-surface-2 rounded"
+                      >
                         vac
                       </td>
                     );
-                  }
-                  const worked = w.span.filter((d) => mine.has(d));
-                  if (mine.has(w.sat)) sats++;
-                  const letters = worked
-                    .map((d) => (holidays.has(d) && isoWeekday(d) < 4 ? 'F' : WD_LETTER[isoWeekday(d)]))
-                    .join('');
-                  // Libre si no trabajó vie, sáb ni dom (como en el resto de la app).
-                  const isFree = !w.special && ![addDaysISO(w.sat, -1), w.sat, addDaysISO(w.sat, 1)].some((d) => mine.has(d));
-                  if (isFree) free++;
+                  const letters = d.worked
+                    .map((x) =>
+                      holidays.has(x) && isoWeekday(x) < 4
+                        ? "F"
+                        : WD_LETTER[isoWeekday(x)],
+                    )
+                    .join("");
+                  const free = d.status === "libre" || d.status === "largo";
                   return (
                     <td
-                      key={w.sat}
+                      key={d.sat}
                       className={clsx(
-                        'p-1 text-center rounded min-w-[2rem] font-semibold',
-                        w.special && 'opacity-50',
-                        worked.length ? 'text-white' : '',
+                        "p-1 text-center rounded min-w-[2rem] font-semibold",
+                        d.status === "fiestas" && "opacity-50",
                       )}
-                      style={worked.length ? { background: color(r.id) } : isFree ? { background: 'var(--ok-soft)' } : undefined}
-                      title={worked.length ? `Trabajó: ${worked.join(', ')}` : 'Finde libre'}
+                      style={
+                        d.status === "trabajado" ||
+                        (d.status === "fiestas" && letters)
+                          ? { background: color(r.id), color: "white" }
+                          : free
+                            ? {
+                                background: "var(--ok-soft)",
+                                color: "var(--ok)",
+                              }
+                            : undefined
+                      }
+                      title={STATUS[d.status].label}
                     >
                       {letters}
                     </td>
                   );
                 })}
-                <td className="p-1 text-center tabular-nums font-medium">{sats}</td>
-                <td className="p-1 text-center tabular-nums font-medium">{free}</td>
+                <td className="p-1 text-center tabular-nums font-medium whitespace-nowrap">
+                  {free}/{counted.length}
+                </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="text-[11px] text-text-dim mt-1.5">
-        🇦🇷 finde largo · 🎄 Navidad / Año Nuevo (no cuenta) · vac = vacaciones · F = feriado. Si una misma persona aparece con S muy
-        seguido, no se están rotando los sábados.
-      </p>
     </div>
   );
 }
 
-function Kpi({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+/** Resto de las métricas, en números simples. */
+function ExtraTable({
+  active,
+  counters,
+  color,
+}: {
+  active: Resident[];
+  counters: Record<string, EquityCounters>;
+  color: (id: string) => string;
+}) {
+  const cols: {
+    label: string;
+    title: string;
+    show: (c: EquityCounters) => string;
+  }[] = [
+    {
+      label: "Lun–Mié",
+      title: "Guardias de lunes a miércoles",
+      show: (c) => String(c.lunAMie),
+    },
+    {
+      label: "Jue",
+      title: "Guardias de jueves",
+      show: (c) => String(c.jueves),
+    },
+    {
+      label: "Jueves feliz",
+      title: "Jueves que dejan el finde libre",
+      show: (c) => String(c.juevesFelices),
+    },
+    {
+      label: "Finde XL",
+      title: "Jueves antes de un finde largo",
+      show: (c) => String(c.findesXL),
+    },
+    {
+      label: "Preferiados",
+      title: "Vísperas de feriado (pesan como un sábado)",
+      show: (c) => String(c.preferiados),
+    },
+    {
+      label: "Sáb sin compensar",
+      title: "Sábados sin jueves feliz ni XL en su mes",
+      show: (c) => String(c.sabadosSinCompensar),
+    },
+    {
+      label: "Findes largos libres",
+      title:
+        "Findes largos libres enteros (incluye XL) de los findes largos que podía tener",
+      show: (c) =>
+        `${c.findesLibresLargos + c.findesXL} de ${c.findesLargosPosibles}`,
+    },
+    {
+      label: "Findes seguidos",
+      title: "Veces que trabajó dos findes en semanas seguidas",
+      show: (c) => String(c.findesSeguidos),
+    },
+    {
+      label: "Descanso mín",
+      title: "Menos días entre dos guardias",
+      show: (c) =>
+        c.distanciaMinima === null ? "—" : `${c.distanciaMinima} d`,
+    },
+    {
+      label: "Descanso prom",
+      title: "Días promedio entre guardias",
+      show: (c) =>
+        c.distanciaPromedio === null
+          ? "—"
+          : `${c.distanciaPromedio.toFixed(1)} d`,
+    },
+    {
+      label: "Menos de 5 días",
+      title: "Guardias con menos de 5 días desde la anterior",
+      show: (c) => String(c.descansosCortos),
+    },
+    {
+      label: "Sin dormir",
+      title: "Guardias reportadas sin dormir",
+      show: (c) => String(c.sinDormir),
+    },
+  ];
   return (
-    <div className="bg-surface border border-border rounded-2xl px-4 py-3">
-      <p className="text-xs text-text-dim">{label}</p>
-      <p className="text-2xl font-semibold mt-1">{value}</p>
-      {hint && <p className="text-xs text-text-dim mt-0.5">{hint}</p>}
+    <div className="overflow-x-auto -mx-1 px-1 mt-3">
+      <table className="text-sm border-separate border-spacing-0.5">
+        <thead>
+          <tr className="text-xs text-text-dim">
+            <th className="text-left font-medium p-1.5 sticky left-0 bg-surface">
+              R1
+            </th>
+            {cols.map((c) => (
+              <th
+                key={c.label}
+                className="font-medium p-1.5 text-center"
+                title={c.title}
+              >
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {active.map((r) => {
+            const c = counters[r.id];
+            if (!c) return null;
+            return (
+              <tr key={r.id}>
+                <td className="p-1.5 sticky left-0 bg-surface">
+                  <Name r={r} color={color} />
+                </td>
+                {cols.map((col) => (
+                  <td
+                    key={col.label}
+                    className="p-1.5 text-center tabular-nums whitespace-nowrap"
+                  >
+                    {col.show(c)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <ul className="text-xs text-text-dim mt-2 flex flex-col gap-0.5">
+        {cols.map((c) => (
+          <li key={c.label}>
+            <b>{c.label}</b>: {c.title}.
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

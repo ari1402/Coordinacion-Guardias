@@ -1,5 +1,5 @@
 import type { CalendarDay, EquityCounters, MonthConfig, ResolvedDay, Shift } from '../types';
-import { addDaysISO, gapsBetween, hasTag, isSpecialHolidayBlock, monthKey, monthsBetween, resolveMonths, weekendBlock, weekendFreeness } from './dates';
+import { addDaysISO, gapsBetween, hasTag, isFiestaDay, isSpecialHolidayBlock, monthKey, monthsBetween, resolveMonths, weekendBlock, weekendFreeness } from './dates';
 
 /**
  * Contadores de equidad de un residente. Usa siempre `actualResidentId`
@@ -63,22 +63,34 @@ export function computeEquityCounters(
     findesLargosPosibles: 0,
     findesSeguidos: 0,
     descansosCortos: 0,
+    fiestas: 0,
+    feriadosFiestas: 0,
   };
+
+  const holidays = new Set([...(extraHolidays ?? []), ...days.filter((d) => d.isHoliday).map((d) => d.date)]);
+  const isHoliday = (d: string) => holidays.has(d);
 
   for (const s of mine) {
     if (s.slept === false) c.sinDormir++;
     if (s.slept !== undefined) c.conReporteSueno++;
     const day = dayById.get(s.date);
     if (!day) continue;
+    if (hasTag(day, 'finde_largo')) c.guardiasFindeLargo++;
+    if (day.isHoliday) c.feriados++;
+    // Navidad y Año Nuevo no son un día común: no cuentan como viernes,
+    // sábado, domingo, preferiado ni jueves feliz, sino aparte.
+    if (isFiestaDay(s.date, isHoliday)) {
+      c.fiestas++;
+      if (day.isHoliday) c.feriadosFiestas++;
+      continue;
+    }
     if (day.weekday <= 2) c.lunAMie++;
     if (day.weekday === 3) c.jueves++;
     if (day.weekday === 4) c.viernes++;
     if (day.weekday === 5) c.sabados++;
-    if (hasTag(day, 'finde_largo')) c.guardiasFindeLargo++;
     if (day.weekday === 6) c.domingos++;
     if (day.weekday >= 4) c.findeTotal++;
     if (hasTag(day, 'preferiado')) c.preferiados++;
-    if (day.isHoliday) c.feriados++;
     if (hasTag(day, 'finde_xl')) c.findesXL++;
     if (hasTag(day, 'jueves_feliz')) c.juevesFelices++;
   }
@@ -88,7 +100,7 @@ export function computeEquityCounters(
   const perMonth = new Map<string, { sab: number; jue: number }>();
   for (const s of mine) {
     const day = dayById.get(s.date);
-    if (!day) continue;
+    if (!day || isFiestaDay(s.date, isHoliday)) continue;
     const m = perMonth.get(monthKey(s.date)) ?? { sab: 0, jue: 0 };
     if (day.weekday === 5) m.sab++;
     if (hasTag(day, 'jueves_feliz') || hasTag(day, 'finde_xl')) m.jue++;
@@ -99,8 +111,6 @@ export function computeEquityCounters(
   // Findes libres: desde la noche anterior (último día hábil) hasta el último
   // día no hábil. Un finde largo libre es, p. ej., viernes a la noche,
   // sábado, domingo y lunes feriado sin guardia.
-  const holidays = new Set([...(extraHolidays ?? []), ...days.filter((d) => d.isHoliday).map((d) => d.date)]);
-  const isHoliday = (d: string) => holidays.has(d);
   let prevWorkedSat: string | null = null; // sábado del último finde trabajado
   for (const day of days) {
     if (day.weekday !== 5) continue; // un finde se evalúa una vez, en su sábado
@@ -187,4 +197,42 @@ export function compareToGroup(
   const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
   const value = Number(counters[residentId]?.[key] ?? 0);
   return { value, mean, delta: value - mean };
+}
+
+export type WeekendStatus = 'libre' | 'largo' | 'trabajado' | 'vacaciones' | 'fiestas';
+
+export interface WeekendDetail {
+  sat: string;
+  status: WeekendStatus;
+  /** Días del finde (desde el viernes o la noche anterior) que trabajó. */
+  worked: string[];
+  long: boolean;
+}
+
+/**
+ * Finde por finde (por su sábado), cómo quedó para una persona y por qué:
+ * libre (sin guardia vie, sáb ni dom), largo libre (libre entero desde la
+ * noche anterior hasta el último feriado), trabajado, vacaciones o fiestas
+ * (Navidad y Año Nuevo, que no cuentan). Misma regla que los contadores.
+ */
+export function weekendDetails(
+  residentId: string,
+  days: ResolvedDay[],
+  allShifts: Shift[],
+  { away, holidays }: { away?: Set<string>; holidays: Set<string> },
+): WeekendDetail[] {
+  const busy = new Set(allShifts.filter((s) => s.actualResidentId === residentId && s.status !== 'cancelada').map((s) => s.date));
+  const isHoliday = (d: string) => holidays.has(d) || days.some((x) => x.date === d && x.isHoliday);
+  return days
+    .filter((d) => d.weekday === 5)
+    .map((d) => {
+      const block = weekendBlock(d.date, isHoliday);
+      const span = [...new Set([addDaysISO(d.date, -1), block.eve, ...block.days])].sort();
+      const worked = span.filter((x) => busy.has(x));
+      const base = { sat: d.date, worked, long: block.long };
+      if (away?.has(monthKey(d.date))) return { ...base, status: 'vacaciones' as const };
+      if (isSpecialHolidayBlock(block)) return { ...base, status: 'fiestas' as const };
+      const { free, full } = weekendFreeness(block, (x) => busy.has(x));
+      return { ...base, status: !free ? 'trabajado' : block.long && full ? 'largo' : 'libre' };
+    });
 }
