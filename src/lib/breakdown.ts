@@ -1,5 +1,5 @@
 import type { DayTag, DraftSlot, ResolvedDay, Weekday } from '../types';
-import { addDaysISO, diffDays, hasTag, isBusinessDay, isSabadoOrPreferiado, isSpecialHolidayBlock, isoWeekday, weekendBlock, weekendFreeness } from './dates';
+import { addDaysISO, diffDays, hasTag, isBusinessDay, isSabadoOrPreferiado, isoWeekday, weekendBlock, weekendFreeness } from './dates';
 import type { PriorCounts } from './generator';
 
 export interface PersonShift {
@@ -61,15 +61,14 @@ export function buildBreakdown(
   const saturdays = days.filter((d) => d.weekday === 5);
   const holidays = new Set([...extraHolidays, ...days.filter((d) => d.isHoliday).map((d) => d.date)]);
   const isHoliday = (d: string) => holidays.has(d);
-  // Navidad y Año Nuevo no cuentan (ni como libres ni en el total).
-  const blocks = saturdays.map((sat) => weekendBlock(sat.date, isHoliday)).filter((b) => !isSpecialHolidayBlock(b));
+  const blocks = saturdays.map((sat) => weekendBlock(sat.date, isHoliday));
   // Finde que viene del mes anterior (p. ej. sáb 31/10 + dom 1/11): también lo
   // decide este mes, así que se cuenta acá.
   const first = days[0]?.date;
   let boundary: ReturnType<typeof weekendBlock> | null = null;
   if (first && !isBusinessDay(first, isHoliday)) {
     const start = weekendBlock(first, isHoliday);
-    if (start.days[0] < first && !blocks.some((b) => b.days.includes(first)) && !isSpecialHolidayBlock(start)) {
+    if (start.days[0] < first && !blocks.some((b) => b.days.includes(first))) {
       blocks.unshift(start);
       boundary = start;
     }

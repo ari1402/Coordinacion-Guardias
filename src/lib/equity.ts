@@ -120,7 +120,6 @@ export function computeEquityCounters(
     if (day.weekday !== 5) continue; // un finde se evalúa una vez, en su sábado
     if (away?.has(monthKey(day.date))) continue;
     const block = weekendBlock(day.date, isHoliday);
-    if (isSpecialHolidayBlock(block)) continue; // Navidad y Año Nuevo no cuentan
     const { free, full } = weekendFreeness(block, (d) => occupied.has(d));
     c.findesPosibles++;
     if (block.long) c.findesLargosPosibles++;
@@ -203,7 +202,7 @@ export function compareToGroup(
   return { value, mean, delta: value - mean };
 }
 
-export type WeekendStatus = 'libre' | 'largo' | 'trabajado' | 'vacaciones' | 'fiestas';
+export type WeekendStatus = 'libre' | 'largo' | 'trabajado' | 'vacaciones';
 
 export interface WeekendDetail {
   sat: string;
@@ -211,13 +210,15 @@ export interface WeekendDetail {
   /** Días del finde (desde el viernes o la noche anterior) que trabajó. */
   worked: string[];
   long: boolean;
+  /** Finde de Navidad o Año Nuevo (cuenta como finde libre si lo tuvo libre). */
+  fiestas: boolean;
 }
 
 /**
  * Finde por finde (por su sábado), cómo quedó para una persona y por qué:
  * libre (sin guardia vie, sáb ni dom), largo libre (libre entero desde la
- * noche anterior hasta el último feriado), trabajado, vacaciones o fiestas
- * (Navidad y Año Nuevo, que no cuentan). Misma regla que los contadores.
+ * noche anterior hasta el último feriado), trabajado o vacaciones.
+ * El finde de Navidad o Año Nuevo cuenta como cualquier otro. Misma regla que los contadores.
  */
 export function weekendDetails(
   residentId: string,
@@ -233,9 +234,8 @@ export function weekendDetails(
       const block = weekendBlock(d.date, isHoliday);
       const span = [...new Set([addDaysISO(d.date, -1), block.eve, ...block.days])].sort();
       const worked = span.filter((x) => busy.has(x));
-      const base = { sat: d.date, worked, long: block.long };
+      const base = { sat: d.date, worked, long: block.long, fiestas: isSpecialHolidayBlock(block) };
       if (away?.has(monthKey(d.date))) return { ...base, status: 'vacaciones' as const };
-      if (isSpecialHolidayBlock(block)) return { ...base, status: 'fiestas' as const };
       const { free, full } = weekendFreeness(block, (x) => busy.has(x));
       return { ...base, status: !free ? 'trabajado' : block.long && full ? 'largo' : 'libre' };
     });

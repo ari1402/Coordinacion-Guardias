@@ -484,10 +484,10 @@ describe('findes libres: regla nueva', () => {
     { id: '2026-12-31', date: '2026-12-31', isHoliday: true },
   ], [{ id: '2026-12', weekdayRequirements: { mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 1, sun: 1 } }]);
   const slots = ['2026-12-07', '2026-12-15', '2026-12-20', '2026-12-24', '2026-12-26'].map((date) => ({ date, slotIndex: 0, residentId: 'x' }));
-  it('vie-sáb-dom libres cuenta aunque trabaje el feriado del lunes; Navidad no cuenta', () => {
+  it('vie-sáb-dom libres cuenta aunque trabaje el feriado del lunes; el finde de Navidad cuenta como finde', () => {
     const b = buildBreakdown(dic, slots, ['x'], {})['x'];
-    expect(b.findesDelMes).toBe(3); // 5–8, 12–13, 19–20 (Navidad afuera)
-    expect(b.findesLibres).toBe(2); // 5–8 (como finde común) y 12–13
+    expect(b.findesDelMes).toBe(4); // 5–8, 12–13, 19–20 y el de Navidad (24–27)
+    expect(b.findesLibres).toBe(2); // 5–8 (como finde común) y 12–13; Navidad no (trabaja el sáb 26)
     expect(b.findesLargosLibres).toBe(0);
     const c = computeEquityCounters('x', slots.map((s) => ({ id: s.date, date: s.date, slotIndex: 0, assignedResidentId: 'x', actualResidentId: 'x', status: 'programada' as const, createdAt: '' })), dic);
     expect(c.findesLibresA).toBe(2);
@@ -498,6 +498,11 @@ describe('findes libres: regla nueva', () => {
     expect(c.jueves).toBe(0);
     expect(c.feriadosFiestas).toBe(1);
     expect(c.feriados).toBe(2); // 7/12 y 24/12 (el generador sigue contando el 24 como feriado)
+    expect(c.findesPosibles).toBe(4);
+    // Si el finde de Navidad lo tiene libre, cuenta como finde libre.
+    const sinNavidad = slots.filter((s) => s.date !== '2026-12-24' && s.date !== '2026-12-26');
+    const c2 = computeEquityCounters('x', sinNavidad.map((s) => ({ id: s.date, date: s.date, slotIndex: 0, assignedResidentId: 'x', actualResidentId: 'x', status: 'programada' as const, createdAt: '' })), dic);
+    expect(c2.findesLibresA).toBe(3);
   });
 });
 

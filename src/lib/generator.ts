@@ -16,7 +16,6 @@ import {
   isFiestaDay,
   isoWeekday,
   isSabadoOrPreferiado,
-  isSpecialHolidayBlock,
   protectingThursday,
   shortDateLabel,
   weekendBlock,
@@ -341,7 +340,7 @@ interface Problem {
   share: number[];
   /** ¿Hace guardias este mes? (no está de vacaciones todo el mes) */
   here: boolean[];
-  /** Findes del mes (sin fiestas): los slots de su viernes, sábado y domingo. */
+  /** Findes del mes: los slots de su viernes, sábado y domingo. */
   weekends: { sat: string; slots: number[] }[];
   /** Findes que podía tener libres (antes + los de este mes si está). */
   libresShare: number[];
@@ -477,7 +476,7 @@ function compile(input: ScheduleInput): Problem {
   const slotsByDate = new Map<string, number[]>();
   slots.forEach((sl, i) => slotsByDate.set(sl.date, [...(slotsByDate.get(sl.date) ?? []), i]));
   const weekends = days
-    .filter((d) => d.weekday === 5 && !isSpecialHolidayBlock(weekendBlock(d.date, isHoliday)))
+    .filter((d) => d.weekday === 5)
     .map((d) => ({
       sat: d.date,
       slots: [addDaysISO(d.date, -1), d.date, addDaysISO(d.date, 1)].flatMap((x) => slotsByDate.get(x) ?? []),

@@ -12,7 +12,8 @@ import type { EquityCounters, Resident, ResolvedDay, Shift } from '../types';
  * Reporte de reparto. Se eligen los meses y cada número se compara con lo
  * "parejo": lo que le tocaría a cada una si todo se repartiera igual, según
  * los meses que trabajó (vacaciones) o los findes que podía tener libres.
- * Navidad y Año Nuevo van aparte ("Fiestas"): no cuentan como vie/sáb/dom.
+ * Los días de Navidad y Año Nuevo van aparte ("Fiestas"): no cuentan como vie/sáb/dom,
+ * pero su finde sí cuenta como finde libre si lo tuvo libre.
  */
 
 type Sense = 'carga' | 'beneficio';
@@ -241,7 +242,7 @@ export default function Metricas() {
 
           <Card
             title="Findes, uno por uno"
-            subtitle="Cada columna es un finde. Las letras son los días que trabajó (V, S, D, F = feriado). Verde = libre. 🎄 = fiestas (no cuentan)."
+            subtitle="Cada columna es un finde. Las letras son los días que trabajó (V, S, D, F = feriado). Verde = libre. 🎄 = finde de las fiestas."
           >
             <WeekendGrid active={active} days={days} valid={valid} away={away} holidays={holidays} color={color} />
           </Card>
@@ -265,11 +266,12 @@ export default function Metricas() {
                 <b>Finde largo libre</b>: libre entero, desde la noche anterior hasta el último feriado.
               </li>
               <li>
-                <b>Findes posibles</b>: los findes del período, sin los meses de vacaciones ni Navidad y Año Nuevo.
+                <b>Findes posibles</b>: los findes del período, sin los meses de vacaciones.
               </li>
               <li>
-                <b>Fiestas</b> 🎄: el 24, 25, 31/12, 1/1 y el finde pegado a esos días. No son un finde común, así que no suman a viernes,
-                sábados, domingos, feriados ni findes libres: van en su propia columna.
+                <b>Fiestas</b> 🎄: guardias del 24, 25, 31/12, 1/1 y el finde pegado a esos días. No son días comunes, así que no suman
+                a viernes, sábados, domingos ni feriados: van en su propia columna. Si alguien tiene libre el finde de las fiestas,
+                eso sí cuenta como finde libre.
               </li>
               <li>Las guardias cuentan para quien la hizo de verdad (si hubo un cambio, para quien la tomó).</li>
             </ul>
@@ -415,10 +417,6 @@ const STATUS: Record<WeekendDetail['status'], { label: string; cls: string }> = 
   largo: { label: 'Libre largo', cls: 'bg-ok-soft text-ok' },
   trabajado: { label: 'Trabajó', cls: 'bg-danger-soft text-danger' },
   vacaciones: { label: 'Vacaciones', cls: 'bg-surface-2 text-text-dim' },
-  fiestas: {
-    label: 'Fiestas (no cuenta)',
-    cls: 'bg-surface-2 text-text-dim',
-  },
 };
 
 const WD_SHORT = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
@@ -499,7 +497,7 @@ function PersonDetail({
 
 /** Finde por finde, con el motivo. */
 function WeekendList({ details }: { details: WeekendDetail[] }) {
-  const counted = details.filter((d) => d.status !== 'vacaciones' && d.status !== 'fiestas');
+  const counted = details.filter((d) => d.status !== 'vacaciones');
   const free = counted.filter((d) => d.status === 'libre' || d.status === 'largo').length;
   return (
     <div className="rounded-lg border border-border p-2 text-xs flex flex-col gap-1">
@@ -520,7 +518,7 @@ function WeekendList({ details }: { details: WeekendDetail[] }) {
           <div key={d.sat} className="flex items-center gap-2 flex-wrap">
             <span className="w-24 shrink-0 text-text-dim">
               Sáb {Number(d.sat.slice(8))}/{Number(d.sat.slice(5, 7))}
-              {d.long ? ' 🇦🇷' : ''}
+              {d.fiestas ? ' 🎄' : d.long ? ' 🇦🇷' : ''}
             </span>
             <span className={clsx('px-1.5 py-0.5 rounded-md font-medium', s.cls)}>{s.label}</span>
             {why && <span className="text-text-dim">{why}</span>}
@@ -764,7 +762,7 @@ function WeekendGrid({
             {weekends.map((w) => (
               <th key={w.sat} className="font-medium p-1 whitespace-nowrap">
                 {Number(w.sat.slice(8))}/{Number(w.sat.slice(5, 7))}
-                {w.status === 'fiestas' ? ' 🎄' : w.long ? ' 🇦🇷' : ''}
+                {w.fiestas ? ' 🎄' : w.long ? ' 🇦🇷' : ''}
               </th>
             ))}
             <th className="font-medium p-1 whitespace-nowrap">Libres</th>
@@ -772,7 +770,7 @@ function WeekendGrid({
         </thead>
         <tbody>
           {rows.map(({ r, details }) => {
-            const counted = details.filter((d) => d.status !== 'vacaciones' && d.status !== 'fiestas');
+            const counted = details.filter((d) => d.status !== 'vacaciones');
             const free = counted.filter((d) => d.status === 'libre' || d.status === 'largo').length;
             return (
               <tr key={r.id}>
@@ -791,9 +789,9 @@ function WeekendGrid({
                   return (
                     <td
                       key={d.sat}
-                      className={clsx('p-1 text-center rounded min-w-[2rem] font-semibold', d.status === 'fiestas' && 'opacity-50')}
+                      className="p-1 text-center rounded min-w-[2rem] font-semibold"
                       style={
-                        d.status === 'trabajado' || (d.status === 'fiestas' && letters)
+                        d.status === 'trabajado'
                           ? { background: color(r.id), color: 'white' }
                           : free
                             ? {
