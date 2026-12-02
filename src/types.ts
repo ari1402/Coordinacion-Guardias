@@ -541,4 +541,14 @@ export interface EquityCounters {
   distanciaPromedio: number | null;
   sinDormir: number; // guardias reportadas sin dormir
   conReporteSueno: number; // guardias con dato de sueño cargado
+  /** Meses del período en que hace guardias (sin los de vacaciones). */
+  mesesDisponibles: number;
+  /** Findes que podía tener libres en el período (sin vacaciones, Navidad ni Año Nuevo). */
+  findesPosibles: number;
+  /** De esos, cuántos eran findes largos. */
+  findesLargosPosibles: number;
+  /** Veces que trabajó dos findes en semanas seguidas. */
+  findesSeguidos: number;
+  /** Guardias con menos de 5 días desde la anterior. */
+  descansosCortos: number;
 }

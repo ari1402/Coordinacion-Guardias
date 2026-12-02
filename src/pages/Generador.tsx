@@ -284,18 +284,17 @@ export default function Generador() {
       clearEdits();
     });
 
-  const onPublish = (silent = false) =>
+  const onPublish = () =>
     withBusy('Publicando…', async () => {
       const plan = planPublish(monthKey, draft, shifts, nameOf);
       const hard = evaluation.summary.hardCount;
       const msg =
-        `Vas a publicar ${monthLabel(monthKey)}${silent ? ' SIN AVISAR a nadie' : ''}: ${plan.changed} guardia(s) cambian.` +
-        (silent ? '\n\nNo les llega notificación ni se les pide volver a confirmar. Los cambios quedan en el historial.' : '') +
+        `Vas a publicar ${monthLabel(monthKey)}: ${plan.changed} guardia(s) cambian.` +
         (hard ? `\n\nOjo: hay ${hard} problema(s) duro(s) sin resolver.` : '') +
         (evaluation.summary.raffles ? `\n\nHay ${evaluation.summary.raffles} guardia(s) en sorteo pendiente: quedan sin asignar hasta que se sorteen.` : '') +
         '\n\n¿Seguimos?';
       if (!confirm(msg)) return;
-      await publish(plan, monthKey, me!.id, { silent });
+      await publish(plan, monthKey, me!.id);
       if (savedDraft) await deleteDraft(monthKey);
       clearEdits();
     });
@@ -375,17 +374,10 @@ export default function Generador() {
                 {!dirty && <span className="text-xs text-text-dim">No hay cambios para guardar.</span>}
               </Step>
               <Step n={3} title="Publicar" text="Lo ven todas. Les llega el aviso para pedirlas en HIBA 2 y confirmar si están OK.">
-                <button onClick={() => onPublish()} disabled={!!busy} className={clsx(btnPrimary, '!bg-ok')}>
+                <button onClick={onPublish} disabled={!!busy} className={clsx(btnPrimary, '!bg-ok')}>
                   📣 Publicar para todas
                 </button>
-                <button
-                  onClick={() => onPublish(true)}
-                  disabled={!!busy}
-                  className={btnSecondary}
-                  title="Para correcciones chicas: se publica igual pero no le llega aviso a nadie"
-                >
-                  🤫 Publicar sin avisar
-                </button>
+
               </Step>
             </ol>
             {importWarnings.length > 0 && (

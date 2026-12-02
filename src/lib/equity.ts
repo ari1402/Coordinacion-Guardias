@@ -58,6 +58,11 @@ export function computeEquityCounters(
     distanciaPromedio: null,
     sinDormir: 0,
     conReporteSueno: 0,
+    mesesDisponibles: new Set(days.map((d) => monthKey(d.date)).filter((m) => !away?.has(m))).size,
+    findesPosibles: 0,
+    findesLargosPosibles: 0,
+    findesSeguidos: 0,
+    descansosCortos: 0,
   };
 
   for (const s of mine) {
@@ -96,13 +101,21 @@ export function computeEquityCounters(
   // sábado, domingo y lunes feriado sin guardia.
   const holidays = new Set([...(extraHolidays ?? []), ...days.filter((d) => d.isHoliday).map((d) => d.date)]);
   const isHoliday = (d: string) => holidays.has(d);
+  let prevWorkedSat: string | null = null; // sábado del último finde trabajado
   for (const day of days) {
     if (day.weekday !== 5) continue; // un finde se evalúa una vez, en su sábado
     if (away?.has(monthKey(day.date))) continue;
     const block = weekendBlock(day.date, isHoliday);
     if (isSpecialHolidayBlock(block)) continue; // Navidad y Año Nuevo no cuentan
     const { free, full } = weekendFreeness(block, (d) => occupied.has(d));
-    if (!free) continue;
+    c.findesPosibles++;
+    if (block.long) c.findesLargosPosibles++;
+    if (!free) {
+      // Dos findes trabajados en semanas seguidas.
+      if (prevWorkedSat && addDaysISO(prevWorkedSat, 7) === day.date) c.findesSeguidos++;
+      prevWorkedSat = day.date;
+      continue;
+    }
     const xl = block.long && full && occupied.has(addDaysISO(block.eve, -1)); // ya cuenta como finde XL
     c.findesLibresA++;
     if (block.long && full && !xl) c.findesLibresLargos++;
@@ -111,7 +124,15 @@ export function computeEquityCounters(
     if (!occupied.has(addDaysISO(full ? block.eve : addDaysISO(day.date, -1), -1))) c.findesLibresB++;
   }
 
-  const gaps = gapsBetween(mine.map((s) => s.date));
+  // Días desde la guardia anterior (aunque sea de otro mes o de fuera del
+  // período): así un período salteado (p. ej. sin enero) no infla nada.
+  const allMine = [...occupied].sort();
+  const gaps: number[] = [];
+  for (const s of mine) {
+    const i = allMine.indexOf(s.date);
+    if (i > 0) gaps.push(gapsBetween([allMine[i - 1], s.date])[0]);
+  }
+  c.descansosCortos = gaps.filter((g) => g < 5).length;
   if (gaps.length) {
     c.distanciaMinima = Math.min(...gaps);
     c.distanciaPromedio = gaps.reduce((a, b) => a + b, 0) / gaps.length;

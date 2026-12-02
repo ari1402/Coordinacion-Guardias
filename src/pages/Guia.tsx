@@ -173,6 +173,12 @@ function GuiaTodas() {
           Todo es transparente: en <Go to="/metricas">Métricas</Go> y en “Tu reparto vs. el grupo” del Inicio ves cuántas guardias,
           sábados, feriados, findes libres, etc. tiene cada una. El generador usa ese acumulado para compensar mes a mes:
         </p>
+        <p>
+          En <b>Métricas</b> (Reporte de reparto) elegís el período tocando los meses (por ejemplo “Sin enero ni febrero”). Arriba
+          dice, para cada cosa, si está <b>parejo</b> (nadie se aleja más de 1 de lo que le toca) y a quién le tocó peor o mejor.
+          Si alguien estuvo de vacaciones, le toca proporcionalmente menos. Abajo están el detalle por persona y la{' '}
+          <b>rotación de findes</b>: una grilla con cada finde y qué días trabajó cada una, para ver que los sábados roten.
+        </p>
         <ul>
           <li>Reparte parejo: guardias totales, sábados y preferiados, feriados, viernes y domingos.</li>
           <li>
@@ -264,8 +270,7 @@ function GuiaAdmin() {
           </li>
           <li>
             <b>Guardar borrador</b> (lo ven solo las admins) y <b>Publicar</b>. A cada una le llega el aviso para pedir en HIBA 2 y
-            confirmar. Para correcciones chicas, <b>🤫 Publicar sin avisar</b>: cambia las guardias pero no le llega aviso a nadie
-            ni se les pide volver a confirmar (queda en el historial).
+            confirmar.
           </li>
           <li>
             <b>Conformidad</b> (Admin → Conformidad): quién dijo OK, quién no respondió y quién pidió cambios. Si alguien dice que
