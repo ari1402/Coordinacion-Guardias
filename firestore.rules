@@ -394,8 +394,8 @@ service cloud.firestore {
         || ((isAdmin() || isSelf(resource.data.createdBy))
           && onlyChanged(['ignored', 'ignoredBy', 'ignoredAt'])
           && request.resource.data.ignoredBy == request.auth.uid);
-      // Los sorteos no se borran: se ignoran (queda el registro).
-      allow delete: if false;
+      // Borrar: admins o quien lo creó (queda una línea en el historial).
+      allow delete: if isAdmin() || isSelf(resource.data.createdBy);
     }
   }
 }

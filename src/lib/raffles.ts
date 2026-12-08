@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, deleteField, doc, getDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Raffle } from '../types';
 import { logActivity } from './activity';
@@ -68,6 +68,35 @@ export function winners(raffle: Raffle): string[] {
 /** Firestore no acepta campos undefined. */
 export function stripUndefined<T extends object>(obj: T): T {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
+}
+
+/**
+ * Borra un sorteo del todo. Queda una línea en el historial con lo que tenía
+ * (título, ganadoras y orden) y, si era de una guardia publicada, la guardia
+ * deja de figurar como sorteada (sigue asignada a quien la tenga).
+ */
+export async function deleteRaffle(raffle: Raffle, nameOf: (id: string) => string = (id) => id, isAdmin = false) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'raffles', raffle.id));
+  if (isAdmin && raffle.linkedSlot) {
+    const shiftId = `${raffle.linkedSlot.date}_${raffle.linkedSlot.slotIndex}`;
+    const shift = await getDoc(doc(db, 'shifts', shiftId));
+    if (shift.exists() && shift.data().raffleId === raffle.id) {
+      batch.update(doc(db, 'shifts', shiftId), { raffleId: deleteField(), updatedAt: new Date().toISOString() });
+    }
+  }
+  logActivity(
+    {
+      entity: 'sorteo',
+      summary: `Borró el sorteo "${raffle.title}"`,
+      changes: [
+        `Participantes: ${raffle.participantIds.map(nameOf).join(', ')}`,
+        ...(raffle.order ? [`Había salido: ${raffle.order.map(nameOf).join(' → ')}`] : ['No se había sorteado']),
+      ],
+    },
+    batch,
+  );
+  await batch.commit();
 }
 
 /** Ignorar (o volver a tener en cuenta) un sorteo: no se borra, queda registrado. */

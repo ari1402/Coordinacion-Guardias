@@ -320,7 +320,10 @@ function GuiaAdmin() {
           </li>
           <li>El feedback detallado solo lo ven las admins; el historial no se puede editar ni borrar.</li>
           <li>Las notas del mes no las ve nadie más, ni la otra admin.</li>
-          <li>Los sorteos no se borran: si uno no va (o fue de prueba), “Ignorar”. Queda registrado pero no cuenta, ni en el generador.</li>
+          <li>
+            Si un sorteo no va: “Ignorar” (queda a la vista pero no cuenta, ni en el generador) o “Borrar” (desaparece; queda una línea en el
+            historial con lo que tenía). Lo puede hacer quien lo creó o una admin.
+          </li>
         </ul>
       </Section>
     </div>

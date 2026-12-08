@@ -6,7 +6,7 @@ import { useAuthContext } from '../context/AuthContext';
 import { useRaffles, useResidents, useResidentsById } from '../hooks/data';
 import { useColors } from '../hooks/useColors';
 import { shortDateLabel } from '../lib/dates';
-import { createRaffle, drawRaffle, setRaffleIgnored, winners } from '../lib/raffles';
+import { createRaffle, deleteRaffle, drawRaffle, setRaffleIgnored, winners } from '../lib/raffles';
 import type { Raffle } from '../types';
 
 export default function Sorteos() {
@@ -49,6 +49,10 @@ export default function Sorteos() {
   const done = raffles.filter((r) => r.status === 'sorteado' && !r.ignored);
   const ignored = raffles.filter((r) => r.ignored);
   const canIgnore = (r: Raffle) => isAdmin || r.createdBy === me?.id;
+  const remove = (r: Raffle) => {
+    if (!confirm(`¿Borrar el sorteo "${r.title}"? Desaparece de la app (queda una línea en el historial).`)) return;
+    deleteRaffle(r, (id) => byId.get(id)?.shortName ?? id, isAdmin).catch((e) => alert(`No se pudo borrar: ${(e as Error).message}`));
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -118,6 +122,7 @@ export default function Sorteos() {
                     canDraw={isAdmin || (!r.linkedSlot && r.createdBy === me?.id)}
                     canIgnore={canIgnore(r)}
                     userId={me!.id}
+                    onDelete={() => remove(r)}
                   />
                 ))}
               </ul>
@@ -141,9 +146,14 @@ export default function Sorteos() {
                     {r.description && <p className="text-sm text-text-dim">{r.description}</p>}
                     <div className="flex flex-wrap items-center gap-1.5">
                       {canIgnore(r) && (
-                        <button onClick={() => setRaffleIgnored(r, true, me!.id)} className="order-last ml-auto text-xs text-text-dim underline">
-                          ignorar
-                        </button>
+                        <span className="order-last ml-auto flex gap-3">
+                          <button onClick={() => setRaffleIgnored(r, true, me!.id)} className="text-xs text-text-dim underline">
+                            ignorar
+                          </button>
+                          <button onClick={() => remove(r)} className="text-xs text-danger underline">
+                            borrar
+                          </button>
+                        </span>
                       )}
                       <span className="text-sm">🏆</span>
                       {winners(r).map((id) => (
@@ -162,7 +172,7 @@ export default function Sorteos() {
           {ignored.length > 0 && (
             <details className="bg-surface border border-border rounded-2xl px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">Ignorados ({ignored.length})</summary>
-              <p className="text-xs text-text-dim mt-1 mb-2">No cuentan para nada (ni en el generador), pero quedan registrados.</p>
+              <p className="text-xs text-text-dim mt-1 mb-2">No cuentan para nada (ni en el generador), pero quedan registrados. Si no los querés ver más, borralos.</p>
               <ul className="flex flex-col divide-y divide-border">
                 {ignored.map((r) => (
                   <li key={r.id} className="py-2 flex items-center justify-between gap-2 text-sm">
@@ -171,9 +181,14 @@ export default function Sorteos() {
                       {r.status === 'sorteado' && ` (ganó ${winners(r).map((id) => byId.get(id)?.shortName).join(', ')})`}
                     </span>
                     {canIgnore(r) && (
-                      <button onClick={() => setRaffleIgnored(r, false, me!.id)} className="text-xs text-accent underline shrink-0">
-                        volver a tener en cuenta
-                      </button>
+                      <span className="flex gap-3 shrink-0">
+                        <button onClick={() => setRaffleIgnored(r, false, me!.id)} className="text-xs text-accent underline">
+                          volver a tener en cuenta
+                        </button>
+                        <button onClick={() => remove(r)} className="text-xs text-danger underline">
+                          borrar
+                        </button>
+                      </span>
                     )}
                   </li>
                 ))}
@@ -193,6 +208,7 @@ function PendingRaffle({
   canDraw,
   canIgnore,
   userId,
+  onDelete,
 }: {
   raffle: Raffle;
   byId: Map<string, { shortName: string }>;
@@ -200,6 +216,7 @@ function PendingRaffle({
   canDraw: boolean;
   canIgnore: boolean;
   userId: string;
+  onDelete: () => void;
 }) {
   const [rolling, setRolling] = useState(false);
   const [shown, setShown] = useState(0);
@@ -252,9 +269,14 @@ function PendingRaffle({
           </span>
         )}
         {canIgnore && !rolling && (
-          <button onClick={() => setRaffleIgnored(raffle, true, userId)} className={btnSecondary} title="No se borra: queda registrado, pero no cuenta">
-            Ignorar
-          </button>
+          <>
+            <button onClick={() => setRaffleIgnored(raffle, true, userId)} className={btnSecondary} title="No se borra: queda registrado, pero no cuenta">
+              Ignorar
+            </button>
+            <button onClick={onDelete} className="text-xs text-danger underline">
+              Borrar
+            </button>
+          </>
         )}
       </div>
     </li>

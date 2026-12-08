@@ -51,7 +51,7 @@ import { DEFAULT_DISABLED_NOTE, disableSlot, enableSlot } from '../lib/disableSl
 import { awayMonths } from '../lib/rotations';
 import { applyWrittenRules, parseWrittenRules } from '../lib/writtenRules';
 import { TAG_EMOJI, dayBgClass } from '../lib/labels';
-import { createRaffle, drawRaffle, setRaffleIgnored, winners } from '../lib/raffles';
+import { createRaffle, deleteRaffle, drawRaffle, winners } from '../lib/raffles';
 import {
   applyRaffleWinners,
   deleteDraft,
@@ -270,11 +270,11 @@ export default function Generador() {
   }
 
   // Quitar el sorteo de una guardia (aunque ya se haya sorteado): el lugar
-  // queda libre. Los sorteos no se borran: queda ignorado y registrado.
+  // queda libre y el sorteo se borra (queda una línea en el historial).
   function removeRaffle(slot: DraftSlot) {
     return withBusy('Quitando sorteo…', async () => {
       const r = raffles.find((x) => x.id === slot.raffleId);
-      if (r && !r.ignored) await setRaffleIgnored(r, true, me!.id);
+      if (r) await deleteRaffle(r, nameOf, true);
       const key = slotKey(slot.date, slot.slotIndex);
       const next = draft.map((s) => {
         if (slotKey(s.date, s.slotIndex) !== key) return s;
@@ -557,7 +557,7 @@ export default function Generador() {
                     onToggleLock={(key, locked) => updateSlot(key, { locked })}
                     onRaffle={setRaffleSlot}
                     onRemoveRaffle={(slot) => {
-                      if (confirm('¿Quitar este sorteo? El lugar queda libre para elegir a mano o generar. El sorteo queda registrado como ignorado.')) removeRaffle(slot);
+                      if (confirm('¿Quitar y borrar este sorteo? El lugar queda libre para elegir a mano o generar.')) removeRaffle(slot);
                     }}
                     onDraw={(r) => withBusy('Sorteando…', async () => void (await drawRaffle(r, me!.id, nameOf)))}
                     onDisable={(slotIndex) => {
