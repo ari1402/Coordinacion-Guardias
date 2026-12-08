@@ -1,4 +1,4 @@
-import type { CalendarDay, EquityCounters, MonthConfig, ResolvedDay, Shift } from '../types';
+import type { CalendarDay, EquityCounters, MetricAdjustment, MonthConfig, ResolvedDay, Shift } from '../types';
 import { addDaysISO, gapsBetween, hasTag, isFiestaDay, isSpecialHolidayBlock, monthKey, monthsBetween, resolveMonths, weekendBlock, weekendFreeness } from './dates';
 
 /**
@@ -18,13 +18,15 @@ export interface EquityOptions {
   away?: Set<string>;
   context?: Shift[];
   holidays?: Set<string>;
+  /** Ajustes a mano (se suman los de esta persona en los meses del período). */
+  adjustments?: MetricAdjustment[];
 }
 
 export function computeEquityCounters(
   residentId: string,
   shifts: Shift[],
   days: ResolvedDay[],
-  { away, context, holidays: extraHolidays }: EquityOptions = {},
+  { away, context, holidays: extraHolidays, adjustments }: EquityOptions = {},
 ): EquityCounters {
   const dayById = new Map(days.map((d) => [d.id, d]));
   const mine = shifts
@@ -138,6 +140,19 @@ export function computeEquityCounters(
     if (!occupied.has(addDaysISO(full ? block.eve : addDaysISO(day.date, -1), -1))) c.findesLibresB++;
   }
 
+  // Ajustes a mano de las admins (lo que la app no puede saber sola).
+  const periodMonths = new Set(days.map((d) => monthKey(d.date)));
+  for (const a of adjustments ?? []) {
+    if (a.residentId !== residentId || !periodMonths.has(a.month)) continue;
+    if (a.kind === 'xl') c.findesXL++;
+    if (a.kind === 'libre') c.findesLibresA++;
+    if (a.kind === 'feriado') c.feriados++;
+    if (a.kind === 'sabado') {
+      c.sabados++;
+      c.sabadosYPreferiados++;
+    }
+  }
+
   // Días desde la guardia anterior (aunque sea de otro mes o de fuera del
   // período): así un período salteado (p. ej. sin enero) no infla nada.
   const allMine = [...occupied].sort();
@@ -158,10 +173,15 @@ export function computeAllEquityCounters(
   residentIds: string[],
   shifts: Shift[],
   days: ResolvedDay[],
-  { away, context, holidays }: { away?: Record<string, Set<string>>; context?: Shift[]; holidays?: Set<string> } = {},
+  {
+    away,
+    context,
+    holidays,
+    adjustments,
+  }: { away?: Record<string, Set<string>>; context?: Shift[]; holidays?: Set<string>; adjustments?: MetricAdjustment[] } = {},
 ): Record<string, EquityCounters> {
   return Object.fromEntries(
-    residentIds.map((id) => [id, computeEquityCounters(id, shifts, days, { away: away?.[id], context, holidays })]),
+    residentIds.map((id) => [id, computeEquityCounters(id, shifts, days, { away: away?.[id], context, holidays, adjustments })]),
   );
 }
 

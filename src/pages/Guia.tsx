@@ -178,7 +178,7 @@ function GuiaTodas() {
           guardias, viernes, sábados, domingos, feriados, preferiados y findes libres de cada una, y debajo cuánto se aleja de lo parejo
           (“2 de más”, “1 de menos”; si alguien tuvo vacaciones, se tiene en cuenta). Tocando un nombre ves sus findes uno por uno con
           el motivo, y todas sus guardias mes por mes. <b>Mes por mes</b> muestra cómo va rotando; tocando un número ves qué días fueron. Las guardias de Navidad y Año Nuevo (🎄) cuentan como feriado, no como
-          viernes, sábados ni domingos; su finde es libre solo si no estuviste de guardia en ningún día de las fiestas.
+          viernes, sábados ni domingos; su finde es libre solo si no estuviste de guardia en ningún día de las fiestas. Lo que la app no puede saber sola (p. ej. que el finde de Navidad de alguien es su finde XL) lo cargan las admins en <b>✍️ Ajustes a mano</b>, al final de Métricas.
         </p>
         <ul>
           <li>Reparte parejo: guardias totales, sábados y preferiados, feriados, viernes y domingos.</li>
@@ -277,7 +277,8 @@ function GuiaAdmin() {
           </li>
           <li>
             <b>Guardar borrador</b> (lo ven solo las admins) y <b>Publicar</b>. A cada una le llega el aviso para pedir en HIBA 2 y
-            confirmar.
+            confirmar. Para correcciones, <b>🔕 Publicar cambios sin notificar</b>: los cambios se ven en el calendario, pero no le
+            llega notificación a nadie ni se les pide volver a confirmar.
           </li>
           <li>
             <b>Conformidad</b> (Admin → Conformidad): quién dijo OK, quién no respondió y quién pidió cambios. Si alguien dice que

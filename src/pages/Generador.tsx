@@ -17,6 +17,7 @@ import {
   myGenRulesText,
   useRaffles,
   useRequests,
+  useMetricAdjustments,
   useResidents,
   usePrivateNotes,
   useResidentsById,
@@ -68,6 +69,7 @@ export default function Generador() {
   const [params] = useSearchParams();
   const { monthKey, next, prev } = useMonth(params.get('mes') ?? shiftMonthKey(currentMonthKey(), 1));
   const { residents } = useResidents();
+  const adjustments = useMetricAdjustments();
   const active = useMemo(() => residents.filter((r) => r.active), [residents]);
   const byId = useResidentsById(residents);
   const color = useColors(residents);
@@ -126,7 +128,7 @@ export default function Generador() {
       active.map((r) => r.id),
       before,
       resolvePeriod(before, storedDays, monthConfigs),
-      { away: awayMonths(rotations), holidays: new Set(storedDays.filter((d) => d.isHoliday).map((d) => d.date)) },
+      { away: awayMonths(rotations), holidays: new Set(storedDays.filter((d) => d.isHoliday).map((d) => d.date)), adjustments },
     );
     return Object.fromEntries(
       active.map((r) => {
@@ -134,7 +136,7 @@ export default function Generador() {
         return [r.id, priorFromCounters(counters[r.id], last)];
       }),
     );
-  }, [shifts, monthKey, active, storedDays, monthConfigs, rotations, sinceEff]);
+  }, [shifts, monthKey, active, storedDays, monthConfigs, rotations, sinceEff, adjustments]);
 
   const monthRequests = useMemo(
     () => requests.filter((r) => [...r.dates, ...requestShiftDates(r)].some((d) => d.startsWith(monthKey))),
@@ -307,17 +309,18 @@ export default function Generador() {
       clearEdits();
     });
 
-  const onPublish = () =>
+  const onPublish = (silent = false) =>
     withBusy('Publicando…', async () => {
       const plan = planPublish(monthKey, draft, shifts, nameOf);
       const hard = evaluation.summary.hardCount;
       const msg =
-        `Vas a publicar ${monthLabel(monthKey)}: ${plan.changed} guardia(s) cambian.` +
+        `Vas a publicar ${monthLabel(monthKey)}${silent ? ' SIN NOTIFICAR' : ''}: ${plan.changed} guardia(s) cambian.` +
+        (silent ? '\n\nLos cambios se ven en el calendario, pero no le llega notificación a nadie ni se les pide volver a confirmar.' : '') +
         (hard ? `\n\nOjo: hay ${hard} problema(s) duro(s) sin resolver.` : '') +
         (evaluation.summary.raffles ? `\n\nHay ${evaluation.summary.raffles} guardia(s) en sorteo pendiente: quedan sin asignar hasta que se sorteen.` : '') +
         '\n\n¿Seguimos?';
       if (!confirm(msg)) return;
-      await publish(plan, monthKey, me!.id);
+      await publish(plan, monthKey, me!.id, { silent });
       if (savedDraft) await deleteDraft(monthKey);
       clearEdits();
     });
@@ -410,8 +413,16 @@ export default function Generador() {
                 {!dirty && <span className="text-xs text-text-dim">No hay cambios para guardar.</span>}
               </Step>
               <Step n={3} title="Publicar" text="Lo ven todas. Les llega el aviso para pedirlas en HIBA 2 y confirmar si están OK.">
-                <button onClick={onPublish} disabled={!!busy} className={clsx(btnPrimary, '!bg-ok')}>
+                <button onClick={() => onPublish()} disabled={!!busy} className={clsx(btnPrimary, '!bg-ok')}>
                   📣 Publicar para todas
+                </button>
+                <button
+                  onClick={() => onPublish(true)}
+                  disabled={!!busy}
+                  className={btnSecondary}
+                  title="Para correcciones: se publica igual pero no le llega notificación a nadie"
+                >
+                  🔕 Publicar cambios sin notificar
                 </button>
 
               </Step>

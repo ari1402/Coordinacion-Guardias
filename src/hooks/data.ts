@@ -12,6 +12,7 @@ import type {
   Trade,
   GuardiaRequest,
   InfoNote,
+  MetricAdjustment,
   LinkItem,
   MonthAck,
   MonthConfig,
@@ -124,6 +125,12 @@ export function usePushTokens(enabled: boolean) {
 export function useDrafts(enabled: boolean) {
   const { data, loading, error } = useCollection<ScheduleDraft>(enabled ? 'scheduleDrafts' : '', []);
   return { drafts: enabled ? data : [], loading: enabled && loading, error };
+}
+
+/** Ajustes a mano de las métricas (los ve todo el grupo). */
+export function useMetricAdjustments() {
+  const { data } = useCollection<MetricAdjustment>('metricAdjustments', [orderBy('month')]);
+  return data;
 }
 
 /** Reglas escritas para el generador: solo las propias (son privadas). */

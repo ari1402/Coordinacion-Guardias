@@ -389,6 +389,24 @@ export interface GenRules {
   updatedAt: string;
 }
 
+/** Qué suma un ajuste a mano en las métricas. */
+export type AdjustmentKind = 'xl' | 'libre' | 'feriado' | 'sabado';
+
+/**
+ * Ajuste a mano de las métricas (p. ej. "Iribarne: +1 finde XL en Navidad"),
+ * para lo que la app no puede saber sola. Lo cargan las admins; lo ve todo el
+ * grupo. Cuenta en el reporte y en lo que compensa el generador.
+ */
+export interface MetricAdjustment {
+  id: string;
+  residentId: string;
+  month: string; // "YYYY-MM"
+  kind: AdjustmentKind;
+  note: string;
+  createdBy: string;
+  createdAt: string;
+}
+
 /** Carril (rotación) de cada R1 por mes. Doc id = residentId. */
 export interface Rotation {
   id: string;

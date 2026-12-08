@@ -1,12 +1,16 @@
 import clsx from 'clsx';
+import { addDoc, collection, deleteDoc, doc } from 'firebase/firestore';
 import { Fragment, useMemo, useState } from 'react';
-import { Card, Dot, PageHeader } from '../components/ui';
-import { useAllShifts, useCalendarData, useResidents, useRotations } from '../hooks/data';
+import { Card, Dot, PageHeader, btnPrimary, inputCls } from '../components/ui';
+import { useAuthContext } from '../context/AuthContext';
+import { db } from '../firebase';
+import { logActivity } from '../lib/activity';
+import { useAllShifts, useCalendarData, useMetricAdjustments, useResidents, useRotations } from '../hooks/data';
 import { awayMonths } from '../lib/rotations';
 import { useColors } from '../hooks/useColors';
 import { addDaysISO, isFiestaDay, isoWeekday, monthLabel, resolveMonths, shortDateLabel } from '../lib/dates';
 import { computeAllEquityCounters, monthsWithShifts, weekendDetails, type WeekendDetail } from '../lib/equity';
-import type { EquityCounters, Resident, ResolvedDay, Shift } from '../types';
+import type { AdjustmentKind, EquityCounters, MetricAdjustment, Resident, ResolvedDay, Shift } from '../types';
 
 /*
  * Reporte de reparto. Se eligen los meses y cada número se compara con lo
@@ -120,6 +124,7 @@ export default function Metricas() {
   const color = useColors(residents);
   const { shifts, loading } = useAllShifts();
   const { storedDays, monthConfigs } = useCalendarData();
+  const adjustments = useMetricAdjustments();
 
   const valid = useMemo(() => shifts.filter((s) => s.status !== 'cancelada'), [shifts]);
   const months = useMemo(() => monthsWithShifts(valid), [valid]);
@@ -137,9 +142,9 @@ export default function Metricas() {
         ids,
         valid.filter((s) => sel.has(s.date.slice(0, 7))),
         days,
-        { away, context: valid, holidays },
+        { away, context: valid, holidays, adjustments },
       ),
-    [ids, valid, sel, days, away, holidays],
+    [ids, valid, sel, days, away, holidays, adjustments],
   );
   const monthsDiffer = new Set(active.map((r) => counters[r.id]?.mesesDisponibles)).size > 1;
 
@@ -215,6 +220,7 @@ export default function Metricas() {
               valid={valid}
               away={away}
               holidays={holidays}
+              adjustments={adjustments}
             />
             {monthsDiffer && (
               <p className="text-xs text-text-dim mt-2">
@@ -237,6 +243,7 @@ export default function Metricas() {
               away={away}
               holidays={holidays}
               color={color}
+              adjustments={adjustments}
             />
           </Card>
 
@@ -246,6 +253,8 @@ export default function Metricas() {
           >
             <WeekendGrid active={active} days={days} valid={valid} away={away} holidays={holidays} color={color} />
           </Card>
+
+          <Adjustments active={active} adjustments={adjustments} months={months} color={color} />
 
           <details className="bg-surface border border-border rounded-2xl p-4">
             <summary className="cursor-pointer text-sm font-semibold">Más métricas</summary>
@@ -300,6 +309,7 @@ function MainTable({
   valid,
   away,
   holidays,
+  adjustments,
 }: {
   active: Resident[];
   counters: Record<string, EquityCounters>;
@@ -309,11 +319,14 @@ function MainTable({
   valid: Shift[];
   away: Record<string, Set<string>>;
   holidays: Set<string>;
+  adjustments: MetricAdjustment[];
 }) {
   const ids = active.map((r) => r.id);
   const fair = Object.fromEntries(MAIN.map((c) => [c.key, fairShare(c, ids, counters)]));
   const [open, setOpen] = useState<string | null>(null);
-  const details = (id: string) => <PersonDetail id={id} days={days} valid={valid} away={away} holidays={holidays} />;
+  const details = (id: string) => (
+    <PersonDetail id={id} days={days} valid={valid} away={away} holidays={holidays} adjustments={adjustments} />
+  );
   return (
     <>
       {/* Celular: una tarjeta por persona. */}
@@ -461,12 +474,14 @@ function PersonDetail({
   valid,
   away,
   holidays,
+  adjustments,
 }: {
   id: string;
   days: ResolvedDay[];
   valid: Shift[];
   away: Record<string, Set<string>>;
   holidays: Set<string>;
+  adjustments: MetricAdjustment[];
 }) {
   const inPeriod = new Set(days.map((d) => d.date));
   const mine = valid.filter((s) => s.actualResidentId === id && inPeriod.has(s.date)).sort((a, b) => a.date.localeCompare(b.date));
@@ -492,6 +507,20 @@ function PersonDetail({
           </div>
         ))}
       </div>
+      {(() => {
+        const mine = adjustments.filter((a) => a.residentId === id && monthsInPeriod.includes(a.month));
+        return mine.length > 0 ? (
+          <div className="rounded-lg border border-border p-2 text-xs">
+            <p className="text-text-dim mb-1">Ajustes a mano (ya sumados en los números):</p>
+            {mine.map((a) => (
+              <p key={a.id}>
+                ✍️ +1 {KIND_LABEL[a.kind]} · {monthLabel(a.month)}
+                {a.note && <span className="text-text-dim"> ({a.note})</span>}
+              </p>
+            ))}
+          </div>
+        ) : null;
+      })()}
       <WeekendList details={weekendDetails(id, days, valid, { away: away[id], holidays })} />
     </div>
   );
@@ -558,6 +587,7 @@ function MonthByMonth({
   away,
   holidays,
   color,
+  adjustments,
 }: {
   active: Resident[];
   selected: string[];
@@ -567,6 +597,7 @@ function MonthByMonth({
   away: Record<string, Set<string>>;
   holidays: Set<string>;
   color: (id: string) => string;
+  adjustments: MetricAdjustment[];
 }) {
   const [metric, setMetric] = useState('sab');
   const [cell, setCell] = useState<{ id: string; mk: string } | null>(null);
@@ -584,10 +615,11 @@ function MonthByMonth({
             away,
             context: valid,
             holidays,
+            adjustments,
           },
         ),
       })),
-    [selected, valid, storedDays, monthConfigs, away, holidays, ids.join()],
+    [selected, valid, storedDays, monthConfigs, away, holidays, ids.join(), adjustments],
   );
   return (
     <>
@@ -937,5 +969,142 @@ function ExtraTable({
         ))}
       </ul>
     </div>
+  );
+}
+
+const KIND_LABEL: Record<AdjustmentKind, string> = {
+  xl: 'finde XL',
+  libre: 'finde libre',
+  feriado: 'feriado',
+  sabado: 'sábado',
+};
+
+/**
+ * Ajustes a mano: lo que la app no puede saber sola (p. ej. que el finde de
+ * Navidad de alguien cuenta como su finde XL). Suman +1 en el reporte y en lo
+ * que compensa el generador. Los cargan las admins y los ve todo el grupo.
+ */
+function Adjustments({
+  active,
+  adjustments,
+  months,
+  color,
+}: {
+  active: Resident[];
+  adjustments: MetricAdjustment[];
+  months: string[];
+  color: (id: string) => string;
+}) {
+  const { resident: me, isAdmin } = useAuthContext();
+  const [who, setWho] = useState('');
+  const [kind, setKind] = useState<AdjustmentKind>('xl');
+  const [monthSel, setMonth] = useState('');
+  const last = months.at(-1) ?? '';
+  const nextOfLast = last ? `${Number(last.slice(5)) === 12 ? Number(last.slice(0, 4)) + 1 : last.slice(0, 4)}-${String((Number(last.slice(5)) % 12) + 1).padStart(2, '0')}` : '';
+  const month = monthSel || last;
+  const monthOptions = [...new Set([...months, ...(nextOfLast ? [nextOfLast] : []), ...adjustments.map((a) => a.month)])].sort();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const name = (id: string) => active.find((r) => r.id === id);
+  if (!isAdmin && adjustments.length === 0) return null;
+
+  async function add() {
+    if (!who || !month || !me) return;
+    setBusy(true);
+    try {
+      await addDoc(collection(db, 'metricAdjustments'), {
+        residentId: who,
+        month,
+        kind,
+        note: note.trim().slice(0, 200),
+        createdBy: me.id,
+        createdAt: new Date().toISOString(),
+      });
+      await logActivity({
+        entity: 'reglas',
+        summary: `Ajuste de métricas: ${name(who)?.shortName ?? '?'} +1 ${KIND_LABEL[kind]} (${monthLabel(month)})`,
+        changes: note.trim() ? [note.trim()] : undefined,
+      });
+      setNote('');
+    } catch (e) {
+      alert(`No se pudo guardar: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(a: MetricAdjustment) {
+    if (!confirm(`¿Borrar el ajuste de ${name(a.residentId)?.shortName}: +1 ${KIND_LABEL[a.kind]}?`)) return;
+    await deleteDoc(doc(db, 'metricAdjustments', a.id));
+    await logActivity({
+      entity: 'reglas',
+      summary: `Borró un ajuste de métricas: ${name(a.residentId)?.shortName ?? '?'} +1 ${KIND_LABEL[a.kind]} (${monthLabel(a.month)})`,
+    });
+  }
+
+  return (
+    <Card
+      title="✍️ Ajustes a mano"
+      subtitle="Lo que la app no puede saber sola, por ejemplo que el finde de Navidad de alguien cuenta como su finde XL. Suma +1 en el reporte y en lo que compensa el generador."
+    >
+      {adjustments.length > 0 && (
+        <ul className="flex flex-col gap-1.5 mb-3 text-sm">
+          {adjustments.map((a) => {
+            const r = name(a.residentId);
+            return (
+              <li key={a.id} className="flex items-center gap-2 flex-wrap">
+                {r ? (
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <Dot color={color(r.id)} />
+                    {r.shortName}
+                  </span>
+                ) : (
+                  <span className="text-text-dim">¿?</span>
+                )}
+                <span>
+                  +1 <b>{KIND_LABEL[a.kind]}</b> · {monthLabel(a.month)}
+                </span>
+                {a.note && <span className="text-text-dim text-xs">({a.note})</span>}
+                {isAdmin && (
+                  <button onClick={() => remove(a)} className="text-xs text-danger underline ml-auto">
+                    borrar
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {isAdmin && (
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-end flex-wrap">
+          <select value={who} onChange={(e) => setWho(e.target.value)} className={inputCls} aria-label="Quién">
+            <option value="">¿Quién?</option>
+            {active.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.shortName}
+              </option>
+            ))}
+          </select>
+          <select value={kind} onChange={(e) => setKind(e.target.value as AdjustmentKind)} className={inputCls} aria-label="Qué suma">
+            {(Object.keys(KIND_LABEL) as AdjustmentKind[]).map((k) => (
+              <option key={k} value={k}>
+                +1 {KIND_LABEL[k]}
+              </option>
+            ))}
+          </select>
+          <select value={month} onChange={(e) => setMonth(e.target.value)} className={inputCls} aria-label="Mes">
+            {monthOptions.map((m) => (
+              <option key={m} value={m}>
+                {monthLabel(m)}
+              </option>
+            ))}
+          </select>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota (p. ej. Navidad, se va el 22)" className={clsx(inputCls, 'flex-1 min-w-[10rem]')} />
+          <button onClick={add} disabled={busy || !who || !month} className={btnPrimary}>
+            Agregar
+          </button>
+        </div>
+      )}
+    </Card>
   );
 }

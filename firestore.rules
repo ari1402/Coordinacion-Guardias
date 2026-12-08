@@ -81,6 +81,18 @@ service cloud.firestore {
         && request.resource.data.text is string && request.resource.data.text.size() <= 5000;
     }
 
+    // Ajustes a mano de las métricas: los cargan y borran las admins, los ve el grupo.
+    match /metricAdjustments/{id} {
+      allow read: if isResident();
+      allow create: if isAdmin()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.kind in ['xl', 'libre', 'feriado', 'sabado']
+        && request.resource.data.keys().hasOnly(['residentId', 'month', 'kind', 'note', 'createdBy', 'createdAt'])
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200;
+      allow delete: if isAdmin();
+      allow update: if false;
+    }
+
     match /shifts/{id} {
       allow read: if isResident();
       allow create, delete: if isAdmin();

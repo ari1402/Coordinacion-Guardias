@@ -25,6 +25,7 @@ import {
   useLinks,
   useRaffles,
   useRequests,
+  useMetricAdjustments,
   useResidents,
   useResidentsById,
   useRotations,
@@ -64,6 +65,7 @@ export default function Inicio() {
   const { resident: me, isAdmin } = useAuthContext();
   const adminNames = useAdminNames();
   const { residents } = useResidents();
+  const adjustments = useMetricAdjustments();
   const byId = useResidentsById(residents);
   const color = useColors(residents);
   const { shifts, loading } = useAllShifts();
@@ -106,8 +108,9 @@ export default function Inicio() {
       computeAllEquityCounters(active.map((r) => r.id), counted, countedDays, {
         away: awayMonths(rotations),
         holidays: new Set(storedDays.filter((d) => d.isHoliday).map((d) => d.date)),
+        adjustments,
       }),
-    [active, counted, countedDays, rotations, storedDays],
+    [active, counted, countedDays, rotations, storedDays, adjustments],
   );
 
   const week = Array.from({ length: 7 }, (_, i) => addDaysISO(today, i));

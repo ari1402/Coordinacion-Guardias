@@ -544,3 +544,16 @@ describe('reparto según el reporte', () => {
     expect(opt.evaluation.issues.filter((i) => i.code === 'findes_seguidos').length).toBeLessThanOrEqual(1);
   });
 });
+
+describe('ajustes a mano', () => {
+  it('suman en las métricas del período y en lo que compensa el generador', () => {
+    const dic = resolveMonth('2026-12', [], configs);
+    const adj = [{ id: 'a', residentId: 'x', month: '2026-12', kind: 'xl' as const, note: 'Navidad', createdBy: 'y', createdAt: '' }];
+    const c = computeEquityCounters('x', [], dic, { adjustments: adj });
+    expect(c.findesXL).toBe(1);
+    expect(priorFromCounters(c).largosLibres).toBe(1);
+    // Fuera del período no cuenta.
+    const nov = resolveMonth('2026-11', [], configs);
+    expect(computeEquityCounters('x', [], nov, { adjustments: adj }).findesXL).toBe(0);
+  });
+});

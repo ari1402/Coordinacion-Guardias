@@ -122,11 +122,15 @@ export function planPublish(
  * Publica y registra la publicación: a quienes les cambió algo se les pide
  * que confirmen sus guardias, y el script de notificaciones les avisa por push.
  */
-export async function publish(plan: PublishPlan, month: string, userId: string) {
+/**
+ * Publica el mes. Con `silent`, las guardias cambian igual pero no se manda
+ * notificación ni se pide volver a confirmar (para correcciones chicas).
+ */
+export async function publish(plan: PublishPlan, month: string, userId: string, { silent = false } = {}) {
   const batch = writeBatch(db);
   for (const s of plan.upserts) batch.set(doc(db, 'shifts', s.id), s);
   for (const id of plan.deletes) batch.delete(doc(db, 'shifts', id));
-  if (plan.affected.length) {
+  if (plan.affected.length && !silent) {
     const now = new Date().toISOString();
     batch.set(
       doc(db, 'publications', month),
@@ -145,7 +149,7 @@ export async function publish(plan: PublishPlan, month: string, userId: string) 
     {
       entity: 'guardias',
       month,
-      summary: `Publicó ${monthLabel(month)} (${plan.changed} cambio(s))`,
+      summary: `Publicó ${monthLabel(month)} (${plan.changed} cambio(s))${silent ? ' sin notificar' : ''}`,
       changes: plan.changes,
     },
     batch,
