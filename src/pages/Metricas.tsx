@@ -101,7 +101,8 @@ const MAIN: Col[] = [
 
 /** Lo parejo para cada una: el total del grupo repartido según sus meses (o findes posibles). */
 function fairShare(col: Col, ids: string[], counters: Record<string, EquityCounters>): Record<string, number> {
-  const base = (id: string) => (col.base === 'meses' ? counters[id]?.mesesDisponibles : counters[id]?.findesPosibles) ?? 0;
+  // Por días disponibles (no por meses): así un pedazo de mes, como las fiestas, no pesa como un mes entero.
+  const base = (id: string) => (col.base === 'meses' ? counters[id]?.diasDisponibles : counters[id]?.findesPosibles) ?? 0;
   const total = ids.reduce((a, id) => a + (counters[id] ? col.value(counters[id]) : 0), 0);
   const sumBase = ids.reduce((a, id) => a + base(id), 0);
   return Object.fromEntries(ids.map((id) => [id, sumBase ? (total * base(id)) / sumBase : 0]));
@@ -131,20 +132,52 @@ export default function Metricas() {
   const [picked, setPicked] = useState<Set<string> | null>(null); // null = todos
   const selected = useMemo(() => months.filter((m) => !picked || picked.has(m)), [months, picked]);
   const sel = useMemo(() => new Set(selected), [selected]);
+  // Fiestas sueltas: los días de las fiestas de un diciembre que no está elegido entero.
+  const [fiestas, setFiestas] = useState(false);
+  const fiestaDecs = useMemo(() => months.filter((m) => m.endsWith('-12') && !sel.has(m)), [months, sel]);
+  const fiestasOn = fiestas && fiestaDecs.length > 0;
 
   const away = useMemo(() => awayMonths(rotations), [rotations]);
   const holidays = useMemo(() => new Set(storedDays.filter((d) => d.isHoliday).map((d) => d.date)), [storedDays]);
   const ids = useMemo(() => active.map((r) => r.id), [active]);
-  const days = useMemo(() => resolveMonths(selected, storedDays, monthConfigs), [selected, storedDays, monthConfigs]);
+  const fiestaCols = useMemo<PeriodColumn[]>(
+    () =>
+      fiestasOn
+        ? fiestaDecs.map((dec) => ({
+            key: `fiestas-${dec}`,
+            label: `🎄 Fiestas ${dec.slice(2, 4)}`,
+            month: dec,
+            days: resolveMonths([dec], storedDays, monthConfigs).filter((d) => isFiestaDay(d.date, (x) => holidays.has(x))),
+          }))
+        : [],
+    [fiestasOn, fiestaDecs, storedDays, monthConfigs, holidays],
+  );
+  const columns = useMemo<PeriodColumn[]>(
+    () =>
+      [
+        ...selected.map((mk) => ({
+          key: mk,
+          label: `${monthLabel(mk).split(' ')[0].slice(0, 3)} ${mk.slice(2, 4)}`,
+          month: mk,
+          days: resolveMonths([mk], storedDays, monthConfigs),
+        })),
+        ...fiestaCols,
+      ].sort((a, b) => a.month.localeCompare(b.month)),
+    [selected, fiestaCols, storedDays, monthConfigs],
+  );
+  const days = useMemo(() => columns.flatMap((c) => c.days).sort((a, b) => a.date.localeCompare(b.date)), [columns]);
+  const daySet = useMemo(() => new Set(days.map((d) => d.date)), [days]);
+  // Los ajustes a mano cuentan por mes: solo los de meses elegidos enteros.
+  const monthAdjustments = useMemo(() => adjustments.filter((a) => sel.has(a.month)), [adjustments, sel]);
   const counters = useMemo(
     () =>
       computeAllEquityCounters(
         ids,
-        valid.filter((s) => sel.has(s.date.slice(0, 7))),
+        valid.filter((s) => daySet.has(s.date)),
         days,
-        { away, context: valid, holidays, adjustments },
+        { away, context: valid, holidays, adjustments: monthAdjustments },
       ),
-    [ids, valid, sel, days, away, holidays, adjustments],
+    [ids, valid, daySet, days, away, holidays, monthAdjustments],
   );
   const monthsDiffer = new Set(active.map((r) => counters[r.id]?.mesesDisponibles)).size > 1;
 
@@ -154,11 +187,14 @@ export default function Metricas() {
     else next.add(m);
     setPicked(next.size === months.length ? null : next);
   };
-  const preset = (fn: (m: string) => boolean) => {
+  const preset = (fn: (m: string) => boolean, withFiestas = false) => {
     const next = new Set(months.filter(fn));
     setPicked(next.size === months.length ? null : next);
+    setFiestas(withFiestas);
   };
-  const isPreset = (fn: (m: string) => boolean) => months.every((m) => fn(m) === sel.has(m));
+  const isPreset = (fn: (m: string) => boolean, withFiestas = false) =>
+    months.every((m) => fn(m) === sel.has(m)) && fiestasOn === withFiestas;
+  const onlyJan = (m: string) => m.endsWith('-01');
   const noJanFeb = (m: string) => !['01', '02'].includes(m.slice(5));
   const last3 = (m: string) => months.slice(-3).includes(m);
 
@@ -169,16 +205,17 @@ export default function Metricas() {
       <Card title="Período" subtitle="Tocá los meses para sumarlos o sacarlos.">
         <div className="flex flex-wrap gap-1.5 mb-2">
           {[
-            { label: 'Todo', fn: () => true },
-            { label: 'Sin enero ni febrero', fn: noJanFeb },
-            { label: 'Últimos 3 meses', fn: last3 },
+            { label: 'Todo', fn: () => true, f: false },
+            { label: 'Sin enero ni febrero', fn: noJanFeb, f: false },
+            { label: 'Enero + fiestas', fn: onlyJan, f: true },
+            { label: 'Últimos 3 meses', fn: last3, f: false },
           ].map((p) => (
             <button
               key={p.label}
-              onClick={() => preset(p.fn)}
+              onClick={() => preset(p.fn, p.f)}
               className={clsx(
                 'px-3 py-1.5 rounded-full text-xs border',
-                isPreset(p.fn) ? 'bg-accent text-accent-contrast border-accent' : 'border-border text-text-dim',
+                isPreset(p.fn, p.f) ? 'bg-accent text-accent-contrast border-accent' : 'border-border text-text-dim',
               )}
             >
               {p.label}
@@ -198,12 +235,24 @@ export default function Metricas() {
               {monthLabel(m)}
             </button>
           ))}
+          {fiestaDecs.length > 0 && (
+            <button
+              onClick={() => setFiestas(!fiestas)}
+              className={clsx(
+                'px-2.5 py-1 rounded-lg text-xs border',
+                fiestasOn ? 'bg-accent-soft border-accent text-accent' : 'border-border text-text-dim line-through',
+              )}
+              title="Solo los días de las fiestas de diciembre (24, 25, el finde y el 31), sin el resto del mes"
+            >
+              🎄 Fiestas de diciembre
+            </button>
+          )}
         </div>
       </Card>
 
       {loading ? (
         <p className="text-sm text-text-dim">Cargando…</p>
-      ) : selected.length === 0 ? (
+      ) : days.length === 0 ? (
         <p className="text-sm text-text-dim">Elegí al menos un mes.</p>
       ) : (
         <>
@@ -236,10 +285,8 @@ export default function Metricas() {
           >
             <MonthByMonth
               active={active}
-              selected={selected}
+              columns={columns}
               valid={valid}
-              storedDays={storedDays}
-              monthConfigs={monthConfigs}
               away={away}
               holidays={holidays}
               color={color}
@@ -339,7 +386,7 @@ function MainTable({
               <button onClick={() => setOpen(open === r.id ? null : r.id)} className="flex items-center justify-between w-full mb-1.5">
                 <Name r={r} color={color} />
                 <span className="text-xs text-text-dim">
-                  {monthsDiffer && `${c.mesesDisponibles} meses · `}
+                  {monthsDiffer && `${c.mesesDisponibles} mes${c.mesesDisponibles === 1 ? "" : "es"} · `}
                   {open === r.id ? 'ocultar detalle ▴' : 'ver detalle ▾'}
                 </span>
               </button>
@@ -578,49 +625,53 @@ const MONTH_METRICS: {
   { key: 'libres', label: 'Findes libres', value: (c) => c.findesLibresA },
 ];
 
+/** Una columna de "Mes por mes": un mes entero o solo los días de las fiestas. */
+export interface PeriodColumn {
+  key: string;
+  label: string;
+  /** Mes al que pertenece (para ver vacaciones). */
+  month: string;
+  days: ResolvedDay[];
+}
+
 function MonthByMonth({
   active,
-  selected,
+  columns,
   valid,
-  storedDays,
-  monthConfigs,
   away,
   holidays,
   color,
   adjustments,
 }: {
   active: Resident[];
-  selected: string[];
+  columns: PeriodColumn[];
   valid: Shift[];
-  storedDays: Parameters<typeof resolveMonths>[1];
-  monthConfigs: Parameters<typeof resolveMonths>[2];
   away: Record<string, Set<string>>;
   holidays: Set<string>;
   color: (id: string) => string;
   adjustments: MetricAdjustment[];
 }) {
   const [metric, setMetric] = useState('sab');
-  const [cell, setCell] = useState<{ id: string; mk: string } | null>(null);
+  const [cell, setCell] = useState<{ id: string; key: string } | null>(null);
   const m = MONTH_METRICS.find((x) => x.key === metric)!;
   const ids = active.map((r) => r.id);
-  const perMonth = useMemo(
+  const perCol = useMemo(
     () =>
-      selected.map((mk) => ({
-        mk,
-        c: computeAllEquityCounters(
-          ids,
-          valid.filter((s) => s.date.startsWith(mk)),
-          resolveMonths([mk], storedDays, monthConfigs),
-          {
-            away,
-            context: valid,
-            holidays,
-            adjustments,
-          },
-        ),
-      })),
-    [selected, valid, storedDays, monthConfigs, away, holidays, ids.join(), adjustments],
+      columns.map((col) => {
+        const dates = new Set(col.days.map((d) => d.date));
+        return {
+          col,
+          c: computeAllEquityCounters(
+            ids,
+            valid.filter((s) => dates.has(s.date)),
+            col.days,
+            { away, context: valid, holidays, adjustments: col.key === col.month ? adjustments : [] },
+          ),
+        };
+      }),
+    [columns, valid, away, holidays, ids.join(), adjustments],
   );
+  const cellCol = cell ? columns.find((c) => c.key === cell.key) : undefined;
   return (
     <>
       <div className="flex flex-wrap gap-1.5 mb-3">
@@ -645,9 +696,9 @@ function MonthByMonth({
           <thead>
             <tr className="text-xs text-text-dim">
               <th className="text-left font-medium p-1.5 sticky left-0 bg-surface">R1</th>
-              {perMonth.map(({ mk }) => (
-                <th key={mk} className="font-medium p-1.5 text-center whitespace-nowrap">
-                  {monthLabel(mk).split(' ')[0].slice(0, 3)} {mk.slice(2, 4)}
+              {perCol.map(({ col }) => (
+                <th key={col.key} className="font-medium p-1.5 text-center whitespace-nowrap">
+                  {col.label}
                 </th>
               ))}
               <th className="font-medium p-1.5 text-center">Total</th>
@@ -661,26 +712,27 @@ function MonthByMonth({
                   <td className="p-1.5 sticky left-0 bg-surface">
                     <Name r={r} color={color} />
                   </td>
-                  {perMonth.map(({ mk, c }) => {
-                    if (away[r.id]?.has(mk)) {
+                  {perCol.map(({ col, c }) => {
+                    if (away[r.id]?.has(col.month)) {
                       return (
-                        <td key={mk} className="p-1.5 text-center text-xs text-text-dim bg-surface-2 rounded-md">
+                        <td key={col.key} className="p-1.5 text-center text-xs text-text-dim bg-surface-2 rounded-md">
                           vac
                         </td>
                       );
                     }
                     const v = c[r.id] ? m.value(c[r.id]) : 0;
                     total += v;
-                    const vals = active.filter((x) => !away[x.id]?.has(mk)).map((x) => (c[x.id] ? m.value(c[x.id]) : 0));
+                    const vals = active.filter((x) => !away[x.id]?.has(col.month)).map((x) => (c[x.id] ? m.value(c[x.id]) : 0));
                     const max = Math.max(...vals);
                     const min = Math.min(...vals);
+                    const on = cell?.id === r.id && cell.key === col.key;
                     return (
                       <td
-                        key={mk}
-                        onClick={() => setCell(cell?.id === r.id && cell.mk === mk ? null : { id: r.id, mk })}
+                        key={col.key}
+                        onClick={() => setCell(on ? null : { id: r.id, key: col.key })}
                         className={clsx(
                           'p-1.5 text-center tabular-nums rounded-md min-w-[2.5rem] cursor-pointer',
-                          cell?.id === r.id && cell.mk === mk && 'ring-2 ring-accent',
+                          on && 'ring-2 ring-accent',
                           max !== min &&
                             v === max &&
                             (metric === 'libres' ? 'bg-ok-soft text-ok font-semibold' : 'bg-danger-soft text-danger font-semibold'),
@@ -698,17 +750,15 @@ function MonthByMonth({
         </table>
       </div>
       <p className="text-xs text-text-dim mt-1.5">Marcado: quien más tuvo ese mes. vac = vacaciones. Tocá un número para ver qué días fueron.</p>
-      {cell && (
+      {cell && cellCol && (
         <CellDetail
           who={active.find((r) => r.id === cell.id)!}
-          mk={cell.mk}
+          col={cellCol}
           metric={metric}
           label={m.label}
           valid={valid}
           away={away}
           holidays={holidays}
-          storedDays={storedDays}
-          monthConfigs={monthConfigs}
         />
       )}
     </>
@@ -718,28 +768,25 @@ function MonthByMonth({
 /** Qué días son el número que se tocó en "Mes por mes". */
 function CellDetail({
   who,
-  mk,
+  col,
   metric,
   label,
   valid,
   away,
   holidays,
-  storedDays,
-  monthConfigs,
 }: {
   who: Resident;
-  mk: string;
+  col: PeriodColumn;
   metric: string;
   label: string;
   valid: Shift[];
   away: Record<string, Set<string>>;
   holidays: Set<string>;
-  storedDays: Parameters<typeof resolveMonths>[1];
-  monthConfigs: Parameters<typeof resolveMonths>[2];
 }) {
-  const title = `${who.shortName} · ${label.toLowerCase()} de ${monthLabel(mk).split(' ')[0].toLowerCase()}`;
+  const where = col.key === col.month ? `de ${monthLabel(col.month).split(' ')[0].toLowerCase()}` : 'de las fiestas';
+  const title = `${who.shortName} · ${label.toLowerCase()} ${where}`;
   if (metric === 'libres') {
-    const details = weekendDetails(who.id, resolveMonths([mk], storedDays, monthConfigs), valid, { away: away[who.id], holidays });
+    const details = weekendDetails(who.id, col.days, valid, { away: away[who.id], holidays });
     return (
       <div className="mt-2">
         <p className="text-xs font-medium mb-1">{title}</p>
@@ -747,8 +794,9 @@ function CellDetail({
       </div>
     );
   }
+  const inCol = new Set(col.days.map((d) => d.date));
   const dates = valid
-    .filter((s) => s.actualResidentId === who.id && s.date.startsWith(mk) && matches(metric, s.date, holidays))
+    .filter((s) => s.actualResidentId === who.id && inCol.has(s.date) && matches(metric, s.date, holidays))
     .map((s) => s.date)
     .sort();
   return (

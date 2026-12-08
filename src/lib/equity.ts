@@ -61,6 +61,7 @@ export function computeEquityCounters(
     sinDormir: 0,
     conReporteSueno: 0,
     mesesDisponibles: new Set(days.map((d) => monthKey(d.date)).filter((m) => !away?.has(m))).size,
+    diasDisponibles: days.filter((d) => !away?.has(monthKey(d.date))).length,
     findesPosibles: 0,
     findesLargosPosibles: 0,
     findesSeguidos: 0,

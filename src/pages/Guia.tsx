@@ -174,7 +174,7 @@ function GuiaTodas() {
           sábados, feriados, findes libres, etc. tiene cada una. El generador usa ese acumulado para compensar mes a mes:
         </p>
         <p>
-          En <b>Métricas</b> (Reporte de reparto) elegís los meses (por ejemplo “Sin enero ni febrero”). La <b>planilla</b> muestra
+          En <b>Métricas</b> (Reporte de reparto) elegís los meses (por ejemplo “Sin enero ni febrero” o “Enero + fiestas”, que suma solo los días de las fiestas de diciembre). La <b>planilla</b> muestra
           guardias, viernes, sábados, domingos, feriados, preferiados y findes libres de cada una, y debajo cuánto se aleja de lo parejo
           (“2 de más”, “1 de menos”; si alguien tuvo vacaciones, se tiene en cuenta). Tocando un nombre ves sus findes uno por uno con
           el motivo, y todas sus guardias mes por mes. <b>Mes por mes</b> muestra cómo va rotando; tocando un número ves qué días fueron. Las guardias de Navidad y Año Nuevo (🎄) cuentan como feriado, no como
