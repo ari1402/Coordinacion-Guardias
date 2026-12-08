@@ -257,12 +257,21 @@ export function isFiestaDay(dateISO: string, isHoliday: (d: string) => boolean):
  * noche), sábado ni domingo, aunque trabaje el lunes o martes feriado de un
  * finde largo. `full`: libre entero, desde la noche anterior hasta el último
  * día no hábil (finde largo libre de verdad).
+ *
+ * El finde de las fiestas (Navidad / Año Nuevo) es libre solo si no tuvo
+ * guardia en ningún día de las fiestas (p. ej. el 24 o el 31 también).
  */
 export function weekendFreeness(block: { eve: string; days: string[] }, busy: (d: string) => boolean): { free: boolean; full: boolean } {
   const full = [block.eve, ...block.days].every((d) => !busy(d));
   const sat = block.days.find((d) => isoWeekday(d) === 5);
   const normal = sat ? [addDaysISO(sat, -1), sat, addDaysISO(sat, 1)] : [block.eve, ...block.days];
+  if (isSpecialHolidayBlock(block)) normal.push(...fiestaDaysOf(block));
   return { free: full || normal.every((d) => !busy(d)), full };
+}
+
+/** Días de las fiestas de un finde especial: los no hábiles y el 24/31 aunque sea la noche anterior. */
+export function fiestaDaysOf(block: { eve: string; days: string[] }): string[] {
+  return [block.eve, ...block.days].filter((d) => d !== block.eve || ['12-24', '12-31'].includes(d.slice(5)));
 }
 
 /** ¿El día es parte de un finde largo (incluida la noche anterior)? */

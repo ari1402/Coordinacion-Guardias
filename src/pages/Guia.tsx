@@ -175,10 +175,10 @@ function GuiaTodas() {
         </p>
         <p>
           En <b>Métricas</b> (Reporte de reparto) elegís los meses (por ejemplo “Sin enero ni febrero”). La <b>planilla</b> muestra
-          guardias, viernes, sábados, domingos, feriados, preferiados, fiestas y findes libres de cada una, y debajo cuánto se aleja de lo parejo
+          guardias, viernes, sábados, domingos, feriados, preferiados y findes libres de cada una, y debajo cuánto se aleja de lo parejo
           (“2 de más”, “1 de menos”; si alguien tuvo vacaciones, se tiene en cuenta). Tocando un nombre ves sus findes uno por uno con
-          el motivo, y todas sus guardias mes por mes. <b>Mes por mes</b> muestra cómo va rotando; tocando un número ves qué días fueron. Las guardias de Navidad y Año Nuevo van aparte (🎄 Fiestas): no cuentan como
-          viernes, sábados ni domingos (su finde libre sí cuenta como finde libre).
+          el motivo, y todas sus guardias mes por mes. <b>Mes por mes</b> muestra cómo va rotando; tocando un número ves qué días fueron. Las guardias de Navidad y Año Nuevo (🎄) cuentan como feriado, no como
+          viernes, sábados ni domingos; su finde es libre solo si no estuviste de guardia en ningún día de las fiestas.
         </p>
         <ul>
           <li>Reparte parejo: guardias totales, sábados y preferiados, feriados, viernes y domingos.</li>
@@ -204,7 +204,7 @@ function GuiaTodas() {
           <li>
             <b>Reparto según el reporte</b> (regla del mes, prendida): lo parejo tiene en cuenta los meses de vacaciones, empareja
             los findes libres (“x de y”), evita trabajar dos findes seguidos y, si hay que repetir sábado (p. ej. con 2 R1 por
-            guardia), repite quien todavía no repitió. Navidad y Año Nuevo no cuentan como sábado (pero su finde libre sí cuenta como finde libre). Si la apagás, vuelve el
+            guardia), repite quien todavía no repitió. Navidad y Año Nuevo cuentan como feriado, no como sábado. Si la apagás, vuelve el
             generador anterior. En el Generador elegís también desde qué mes compensa lo acumulado.
           </li>
           <li>Siempre manda lo que pidieron, salvo que sea imposible.</li>

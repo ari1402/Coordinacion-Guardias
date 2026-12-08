@@ -560,7 +560,7 @@ export interface EquityCounters {
   descansosCortos: number;
   /** Guardias de Navidad y Año Nuevo (24, 25, 31/12, 1/1 y los no hábiles pegados). No cuentan como vie/sáb/dom. */
   fiestas: number;
-  /** De los feriados, cuántos son de las fiestas (para mostrarlos aparte). */
+  /** De los feriados, cuántos son de las fiestas (todos los días de las fiestas cuentan como feriado). */
   feriadosFiestas: number;
   /** Meses en que le tocaron 2 o más sábados (cuando no alcanza para que cada una tenga uno). */
   mesesSabadoDoble: number;

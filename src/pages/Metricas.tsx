@@ -12,8 +12,8 @@ import type { EquityCounters, Resident, ResolvedDay, Shift } from '../types';
  * Reporte de reparto. Se eligen los meses y cada número se compara con lo
  * "parejo": lo que le tocaría a cada una si todo se repartiera igual, según
  * los meses que trabajó (vacaciones) o los findes que podía tener libres.
- * Los días de Navidad y Año Nuevo van aparte ("Fiestas"): no cuentan como vie/sáb/dom,
- * pero su finde sí cuenta como finde libre si lo tuvo libre.
+ * Las guardias de Navidad y Año Nuevo cuentan como feriado (no como vie/sáb/dom);
+ * su finde cuenta como libre solo si no estuvo de guardia en ningún día de las fiestas.
  */
 
 type Sense = 'carga' | 'beneficio';
@@ -72,8 +72,8 @@ const MAIN: Col[] = [
     short: 'Feriados',
     sense: 'carga',
     base: 'meses',
-    explain: 'Guardias en feriado (sin contar las fiestas).',
-    value: (c) => c.feriados - c.feriadosFiestas,
+    explain: 'Guardias en feriado. Las fiestas (24, 25, 31/12, 1/1 y su finde) cuentan como feriado.',
+    value: (c) => c.feriados,
   },
   {
     key: 'pref',
@@ -83,15 +83,6 @@ const MAIN: Col[] = [
     base: 'meses',
     explain: 'Guardias en víspera de feriado (pesan como un sábado; sin contar las fiestas).',
     value: (c) => c.preferiados,
-  },
-  {
-    key: 'fiestas',
-    label: 'Fiestas',
-    short: '🎄 Fiestas',
-    sense: 'carga',
-    base: 'meses',
-    explain: 'Navidad y Año Nuevo: 24, 25, 31/12, 1/1 y el finde pegado.',
-    value: (c) => c.fiestas,
   },
   {
     key: 'libres',
@@ -278,9 +269,9 @@ export default function Metricas() {
                 <b>Findes posibles</b>: los findes del período, sin los meses de vacaciones.
               </li>
               <li>
-                <b>Fiestas</b> 🎄: guardias del 24, 25, 31/12, 1/1 y el finde pegado a esos días. No son días comunes, así que no suman
-                a viernes, sábados, domingos ni feriados: van en su propia columna. Si alguien tiene libre el finde de las fiestas,
-                eso sí cuenta como finde libre.
+                <b>Fiestas</b> 🎄 (24, 25, 31/12, 1/1 y el finde pegado): cada guardia de las fiestas cuenta como <b>feriado</b>, no
+                como viernes, sábado ni domingo. El finde de las fiestas cuenta como finde libre solo si no estuvo de guardia en
+                ninguno de esos días (si hizo el 24 o el 31, no es libre).
               </li>
               <li>Las guardias cuentan para quien la hizo de verdad (si hubo un cambio, para quien la tomó).</li>
             </ul>
@@ -436,6 +427,7 @@ function matches(metric: string, date: string, holidays: Set<string>): boolean {
   const wd = isoWeekday(date);
   if (metric === 'total') return true;
   if (metric === 'fiestas') return fiesta;
+  if (metric === 'fer') return fiesta || holidays.has(date);
   if (fiesta) return false;
   if (metric === 'vie') return wd === 4;
   if (metric === 'sab') return wd === 5;
@@ -551,7 +543,7 @@ const MONTH_METRICS: {
   {
     key: 'fer',
     label: 'Feriados',
-    value: (c) => c.feriados - c.feriadosFiestas,
+    value: (c) => c.feriados,
   },
   { key: 'pref', label: 'Preferiados', value: (c) => c.preferiados },
   { key: 'libres', label: 'Findes libres', value: (c) => c.findesLibresA },

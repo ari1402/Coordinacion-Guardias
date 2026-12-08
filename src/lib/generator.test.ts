@@ -496,13 +496,17 @@ describe('findes libres: regla nueva', () => {
     expect(c.fiestas).toBe(2);
     expect(c.sabados).toBe(0);
     expect(c.jueves).toBe(0);
-    expect(c.feriadosFiestas).toBe(1);
-    expect(c.feriados).toBe(2); // 7/12 y 24/12 (el generador sigue contando el 24 como feriado)
+    expect(c.feriadosFiestas).toBe(2);
+    expect(c.feriados).toBe(3); // 7/12 y las fiestas (24 y sáb 26), que cuentan como feriado
     expect(c.findesPosibles).toBe(4);
     // Si el finde de Navidad lo tiene libre, cuenta como finde libre.
     const sinNavidad = slots.filter((s) => s.date !== '2026-12-24' && s.date !== '2026-12-26');
     const c2 = computeEquityCounters('x', sinNavidad.map((s) => ({ id: s.date, date: s.date, slotIndex: 0, assignedResidentId: 'x', actualResidentId: 'x', status: 'programada' as const, createdAt: '' })), dic);
     expect(c2.findesLibresA).toBe(3);
+    // Si solo hizo el 24 (jueves, víspera), el finde de Navidad no es libre.
+    const solo24 = slots.filter((s) => s.date !== '2026-12-26');
+    const c3 = computeEquityCounters('x', solo24.map((s) => ({ id: s.date, date: s.date, slotIndex: 0, assignedResidentId: 'x', actualResidentId: 'x', status: 'programada' as const, createdAt: '' })), dic);
+    expect(c3.findesLibresA).toBe(2);
   });
 });
 

@@ -77,14 +77,15 @@ export function computeEquityCounters(
     const day = dayById.get(s.date);
     if (!day) continue;
     if (hasTag(day, 'finde_largo')) c.guardiasFindeLargo++;
-    if (day.isHoliday) c.feriados++;
-    // Navidad y Año Nuevo no son un día común: no cuentan como viernes,
-    // sábado, domingo, preferiado ni jueves feliz, sino aparte.
+    // Navidad y Año Nuevo cuentan como feriado (todos sus días) y no como
+    // viernes, sábado, domingo, preferiado ni jueves feliz.
     if (isFiestaDay(s.date, isHoliday)) {
       c.fiestas++;
-      if (day.isHoliday) c.feriadosFiestas++;
+      c.feriados++;
+      c.feriadosFiestas++;
       continue;
     }
+    if (day.isHoliday) c.feriados++;
     if (day.weekday <= 2) c.lunAMie++;
     if (day.weekday === 3) c.jueves++;
     if (day.weekday === 4) c.viernes++;

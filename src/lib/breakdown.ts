@@ -1,5 +1,5 @@
 import type { DayTag, DraftSlot, ResolvedDay, Weekday } from '../types';
-import { addDaysISO, diffDays, hasTag, isBusinessDay, isSabadoOrPreferiado, isoWeekday, weekendBlock, weekendFreeness } from './dates';
+import { addDaysISO, diffDays, hasTag, isBusinessDay, isFiestaDay, isSabadoOrPreferiado, isoWeekday, weekendBlock, weekendFreeness } from './dates';
 import type { PriorCounts } from './generator';
 
 export interface PersonShift {
@@ -97,7 +97,8 @@ export function buildBreakdown(
       const boundaryInPrior = !!boundary && weekendFreeness(boundary, (d) => d < first! && out.has(d)).free;
       const largosLibres = libres.filter((b) => b.long && weekendFreeness(b, (d) => dates.has(d)).full && !dates.has(addDaysISO(b.eve, -1)));
       const sabPref = list.filter(isSabadoOrPreferiado).length;
-      const feriados = list.filter((d) => d.isHoliday).length;
+      // Los días de las fiestas cuentan como feriado.
+      const feriados = list.filter((d) => d.isHoliday || isFiestaDay(d.date, isHoliday)).length;
       return [
         id,
         {

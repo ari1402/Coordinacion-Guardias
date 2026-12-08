@@ -13,9 +13,11 @@ import {
   diffDays,
   hasTag,
   isBusinessDay,
+  fiestaDaysOf,
   isFiestaDay,
   isoWeekday,
   isSabadoOrPreferiado,
+  isSpecialHolidayBlock,
   protectingThursday,
   shortDateLabel,
   weekendBlock,
@@ -381,7 +383,7 @@ function compile(input: ScheduleInput): Problem {
       weekday: d.weekday,
       sabPref: !fiesta && isSabadoOrPreferiado(d),
       largo: hasTag(d, 'finde_largo'),
-      feriado: d.isHoliday,
+      feriado: d.isHoliday || fiesta,
       viernes: !fiesta && d.weekday === 4,
       domingo: !fiesta && d.weekday === 6,
       finde: !fiesta && d.weekday >= 4,
@@ -461,7 +463,8 @@ function compile(input: ScheduleInput): Problem {
   for (const req of onReqs) for (const i of req.slots) onBySlot[i].add(req.r);
   const pool = (i: number) => residents.map((_, r) => r).filter((r) => eligible[i][r] && !offAt[i].some((e) => e.r === r));
   const xlPool = slots.map((sl, i) => (sl.xl ? pool(i) : null));
-  const feriadoPool = slots.map((sl, i) => (sl.feriado ? pool(i) : null));
+  // El turno de feriados es solo para feriados de verdad (las fiestas tienen su regla propia).
+  const feriadoPool = slots.map((sl, i) => (dayByDate.get(sl.date)!.isHoliday && !sl.fiesta ? pool(i) : null));
   // ¿El día es parte de un finde largo (o su noche anterior)?
   const inLongWeekend = (date: string) => {
     if (!isBusinessDay(date, isHoliday)) return weekendBlock(date, isHoliday).long;
@@ -477,10 +480,13 @@ function compile(input: ScheduleInput): Problem {
   slots.forEach((sl, i) => slotsByDate.set(sl.date, [...(slotsByDate.get(sl.date) ?? []), i]));
   const weekends = days
     .filter((d) => d.weekday === 5)
-    .map((d) => ({
-      sat: d.date,
-      slots: [addDaysISO(d.date, -1), d.date, addDaysISO(d.date, 1)].flatMap((x) => slotsByDate.get(x) ?? []),
-    }));
+    .map((d) => {
+      // Vie, sáb y dom; en el finde de las fiestas, también sus días de fiesta (24, 25, 31, 1…).
+      const block = weekendBlock(d.date, isHoliday);
+      const dates = new Set([addDaysISO(d.date, -1), d.date, addDaysISO(d.date, 1)]);
+      if (isSpecialHolidayBlock(block)) for (const x of fiestaDaysOf(block)) dates.add(x);
+      return { sat: d.date, slots: [...dates].flatMap((x) => slotsByDate.get(x) ?? []) };
+    });
   const libresShare = prior.map((pr, r) => (pr.findesPosibles ?? 0) + (here[r] ? weekends.length : 0));
   const firstSat = weekends[0]?.sat;
   const prevWeekendWorked = prior.map((pr) => {
