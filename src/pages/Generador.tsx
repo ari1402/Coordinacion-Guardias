@@ -422,7 +422,7 @@ export default function Generador() {
                   className={btnSecondary}
                   title="Para correcciones: se publica igual pero no le llega notificación a nadie"
                 >
-                  🔕 Publicar cambios sin notificar
+                  Publicar cambios
                 </button>
 
               </Step>

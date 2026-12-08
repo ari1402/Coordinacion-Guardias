@@ -277,7 +277,7 @@ function GuiaAdmin() {
           </li>
           <li>
             <b>Guardar borrador</b> (lo ven solo las admins) y <b>Publicar</b>. A cada una le llega el aviso para pedir en HIBA 2 y
-            confirmar. Para correcciones, <b>🔕 Publicar cambios sin notificar</b>: los cambios se ven en el calendario, pero no le
+            confirmar. Para correcciones, <b>Publicar cambios</b>: los cambios se ven en el calendario, pero no le
             llega notificación a nadie ni se les pide volver a confirmar.
           </li>
           <li>
