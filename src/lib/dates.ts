@@ -30,6 +30,7 @@ export const DEFAULT_RULES: MonthRules = {
   juevesLibraFinde: true,
   findeLargoPorTurnos: true,
   equidadReporte: true,
+  findeLibreCadaUna: true,
 };
 
 const TZ = 'America/Argentina/Buenos_Aires';

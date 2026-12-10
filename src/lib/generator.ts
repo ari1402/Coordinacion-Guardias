@@ -57,6 +57,8 @@ interface Weights {
   libres: number;
   /** Trabajar dos findes en semanas seguidas. */
   seguidos: number;
+  /** Quedarse sin ningún finde libre en el mes. */
+  sinFindeLibre: number;
 }
 
 const BASE: Weights = {
@@ -82,6 +84,7 @@ const BASE: Weights = {
   felizComp: 30,
   libres: 25,
   seguidos: 50,
+  sinFindeLibre: 600,
 };
 
 export const PROFILES: Record<ProfileId, { label: string; description: string; weights: Weights }> = {
@@ -201,7 +204,8 @@ export type IssueCode =
   | 'finde_xl_turno'
   | 'feriado_turno'
   | 'finde_largo_turno'
-  | 'findes_seguidos';
+  | 'findes_seguidos'
+  | 'sin_finde_libre';
 
 export interface Issue {
   severity: 'hard' | 'soft';
@@ -744,6 +748,21 @@ function run(p: Problem, assign: Int16Array, W: Weights, out: Collector | null):
       v += (p.prior[r][cat] + month[r][cat] - target) ** 2;
     }
     cost += W[cat] * v;
+  }
+
+  // Que cada una tenga al menos un finde libre en el mes.
+  if (p.rules.findeLibreCadaUna && p.weekends.length >= 2) {
+    for (let r = 0; r < nR; r++) {
+      if (!p.here[r]) continue;
+      if (p.weekends.some((w) => !w.slots.some((i) => assign[i] === r))) continue;
+      cost += W.sinFindeLibre;
+      out?.issues.push({
+        severity: 'soft',
+        code: 'sin_finde_libre',
+        residentId: p.resIds[r],
+        message: `${name(r)} no tiene ningún finde libre en el mes.`,
+      });
+    }
   }
 
   if (byReport && p.weekends.length) {

@@ -557,3 +557,28 @@ describe('ajustes a mano', () => {
     expect(computeEquityCounters('x', [], nov, { adjustments: adj }).findesXL).toBe(0);
   });
 });
+
+describe('febrero con 3 personas', () => {
+  const tres = residents.slice(0, 3);
+  const hol: CalendarDay[] = [
+    { id: '2027-02-08', date: '2027-02-08', isHoliday: true },
+    { id: '2027-02-09', date: '2027-02-09', isHoliday: true },
+  ];
+  const feb = resolveMonth('2027-02', hol, [{ id: '2027-02', weekdayRequirements: { mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 1, sun: 1 } }]);
+  it('con distancia mínima de 2 días: cada una tiene un finde libre, máximo 2 sábados y alguien tiene libre el finde largo de carnaval', () => {
+    const rules = { ...DEFAULT_RULES, minGapHard: 1, minGapIdeal: 3 };
+    for (const seed of [1, 2, 3]) {
+      const [opt] = generateOptions({ days: feb, residents: tres, requests: [], rules }, { seed, profiles: ['equidad'] });
+      expect(opt.evaluation.issues.filter((i) => i.severity === 'hard')).toEqual([]);
+      expect(opt.evaluation.issues.filter((i) => i.code === 'sin_finde_libre')).toEqual([]);
+      for (const r of tres) {
+        const sats = opt.slots.filter((s) => s.residentId === r.id && new Date(`${s.date}T12:00:00Z`).getUTCDay() === 6);
+        expect(sats.length).toBeLessThanOrEqual(2);
+      }
+      // Carnaval: noche del vie 5 al mar 9. Alguien lo tiene libre entero.
+      const carnaval = ['2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09'];
+      const free = tres.filter((r) => !opt.slots.some((s) => s.residentId === r.id && carnaval.includes(s.date)));
+      expect(free.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+});

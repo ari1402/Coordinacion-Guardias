@@ -207,6 +207,9 @@ function GuiaTodas() {
             guardia), repite quien todavía no repitió. Navidad y Año Nuevo cuentan como feriado, no como sábado. Si la apagás, vuelve el
             generador anterior. En el Generador elegís también desde qué mes compensa lo acumulado.
           </li>
+          <li>
+            <b>Al menos un finde libre por persona</b> (regla del mes, prendida): nadie se queda sin ningún finde libre en el mes.
+          </li>
           <li>Siempre manda lo que pidieron, salvo que sea imposible.</li>
         </ul>
       </Section>

@@ -81,6 +81,8 @@ export interface MonthRules {
    * generador de antes.
    */
   equidadReporte: boolean;
+  /** Que cada una (que está ese mes) tenga al menos un finde libre en el mes. */
+  findeLibreCadaUna: boolean;
 }
 
 /**
