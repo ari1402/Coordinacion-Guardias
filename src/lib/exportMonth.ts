@@ -137,7 +137,7 @@ export function monthSheets({ monthKey, days, shifts, residents, rotations = [],
 
   // ---------- Lista por persona (una fila por guardia)
   const detail: Cell[][] = [
-    [{ v: `Guardias de cada una — ${label}`, s: 'title' }],
+    [{ v: `Guardias de cada uno — ${label}`, s: 'title' }],
     ['Residente', 'Fecha', 'Día', 'Tipo de día', 'Días desde la anterior'].map((h) => ({ v: h, s: 'header' as const })),
   ];
   for (const r of people) {

@@ -121,9 +121,13 @@ export function effectiveMonthConfig(key: string, configs: MonthConfig[]): Effec
   const previous = [...configs].filter((c) => c.id <= key).sort((a, b) => b.id.localeCompare(a.id));
   const source = own ?? previous[0];
   const rulesSource = previous.find((c) => c.rules && Object.keys(c.rules).length > 0);
+  const rules = { ...DEFAULT_RULES, ...(rulesSource?.rules ?? {}) };
+  // "Finde largo repartido entre todos" no se hereda: vale solo para el mes
+  // que lo tiene. Por defecto, prendido solo en febrero (pocos de guardia).
+  rules.repartirFindeLargo = own?.rules?.repartirFindeLargo ?? key.endsWith('-02');
   return {
     weekdayRequirements: source?.weekdayRequirements ?? DEFAULT_WEEKDAY_REQUIREMENTS,
-    rules: { ...DEFAULT_RULES, ...(rulesSource?.rules ?? {}) },
+    rules,
     notes: own?.notes ?? '',
     inheritedFrom: own ? null : (source?.id ?? null),
     hasOwnConfig: !!own,

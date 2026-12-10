@@ -58,7 +58,7 @@ export default function Sorteos() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Sorteos"
-        subtitle="Completamente aleatorios y a la vista de todas: el resultado queda guardado con fecha y quién lo corrió, y no se puede volver a sortear."
+        subtitle="Completamente aleatorios y a la vista de todos: el resultado queda guardado con fecha y quién lo corrió, y no se puede volver a sortear."
       />
 
       <div className="grid gap-4 lg:grid-cols-5">

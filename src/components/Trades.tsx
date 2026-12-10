@@ -80,7 +80,7 @@ export default function TradesPanel() {
   return (
     <Card
       title="🔁 Intercambios"
-      subtitle="Te doy mi guardia y me quedo con la tuya: si la otra acepta, las dos guardias se intercambian solas y no queda deuda. Se puede hasta el día 20 del mes anterior a cada guardia."
+      subtitle="Te doy mi guardia y me quedo con la tuya: si el otro acepta, las dos guardias se intercambian solas y no queda deuda. Se puede hasta el día 20 del mes anterior a cada guardia."
     >
       <div className="flex flex-col gap-4">
         {incoming.length > 0 && (
@@ -137,7 +137,7 @@ export default function TradesPanel() {
           {mine.length === 0 ? (
             <p className="text-xs text-text-dim">No tenés guardias para intercambiar ahora (se pueden las del mes siguiente, hasta el 20).</p>
           ) : others.length === 0 ? (
-            <p className="text-xs text-text-dim">No hay guardias de otras para intercambiar dentro del plazo.</p>
+            <p className="text-xs text-text-dim">No hay guardias de otros para intercambiar dentro del plazo.</p>
           ) : (
             <>
               <select value={mineId} onChange={(e) => setMineId(e.target.value)} className={inputCls}>

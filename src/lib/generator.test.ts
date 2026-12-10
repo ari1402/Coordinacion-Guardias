@@ -611,3 +611,16 @@ describe('febrero: finde largo repartido y un jueves feliz cada una', () => {
     }
   });
 });
+
+describe('finde largo repartido: solo febrero', () => {
+  it('viene prendida en febrero, apagada en otros meses y no se hereda', () => {
+    const cfg: MonthConfig[] = [
+      { id: '2027-01', weekdayRequirements: { mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 1, sun: 1 } },
+      { id: '2027-02', weekdayRequirements: { mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 1, sun: 1 }, rules: { minGapHard: 1, repartirFindeLargo: true } },
+    ];
+    expect(effectiveMonthConfig('2027-01', cfg).rules.repartirFindeLargo).toBe(false);
+    expect(effectiveMonthConfig('2027-02', cfg).rules.repartirFindeLargo).toBe(true);
+    expect(effectiveMonthConfig('2027-03', cfg).rules.repartirFindeLargo).toBe(false);
+    expect(effectiveMonthConfig('2028-02', []).rules.repartirFindeLargo).toBe(true);
+  });
+});

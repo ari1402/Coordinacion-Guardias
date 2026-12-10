@@ -86,7 +86,7 @@ export default function OptionCalendarModal({
           onClick={() => setPerson(null)}
           className={clsx('px-2.5 py-1 rounded-full text-xs border', !person ? 'bg-accent-soft border-accent text-accent' : 'border-border text-text-dim')}
         >
-          Todas
+          Todos
         </button>
         {residents.map((r) => (
           <button

@@ -128,7 +128,7 @@ export function parseWrittenRules(text: string, monthKey: string, residents: Res
     }
 
     if (!ids.length) {
-      out.unknown.push({ line, why: 'no reconozco a ninguna residente' });
+      out.unknown.push({ line, why: 'no reconozco a ningún residente' });
       continue;
     }
     if (!dates.length) {

@@ -105,7 +105,7 @@ const avisadas = () => db.collection('residents').where('avisoGenerar', '==', tr
 if (TEST_TO || process.env.TEST_AVISADAS === 'true') {
   const snap = TEST_TO ? await db.collection('residents').where('email', '==', TEST_TO).limit(1).get() : await avisadas();
   if (snap.empty) {
-    console.log(TEST_TO ? '::error::No hay ninguna residente con ese mail.' : '::warning::Nadie tiene tildado "Aviso del día 10" en Admin → Residentes.');
+    console.log(TEST_TO ? '::error::No hay ningún residente con ese mail.' : '::warning::Nadie tiene tildado "Aviso del día 10" en Admin → Residentes.');
     process.exit(TEST_TO ? 1 : 0);
   }
   for (const d of snap.docs) {

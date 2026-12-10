@@ -107,7 +107,7 @@ export function HibaAdmin() {
             ))}
           </select>
           <button onClick={ask} disabled={busy || withShifts.length === 0 || (!!request && missing.length === 0)} className={btnPrimary}>
-            {request ? `📣 Volver a avisar a las que faltan (${missing.length})` : '📣 Pedir que las carguen'}
+            {request ? `📣 Volver a avisar a los que faltan (${missing.length})` : '📣 Pedir que las carguen'}
           </button>
         </div>
         {withShifts.length === 0 ? (

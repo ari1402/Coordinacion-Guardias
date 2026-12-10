@@ -148,7 +148,7 @@ export default function WrittenRulesCard({
             feriados”
           </li>
           <li>
-            <b>Solo algunas:</b> “solo Díaz y Sosa el 25”
+            <b>Solo algunos:</b> “solo Díaz y Sosa el 25”
           </li>
           <li>Podés poner varias personas en una línea. Lo que no se entiende aparece con ❓ y no se aplica.</li>
         </ul>

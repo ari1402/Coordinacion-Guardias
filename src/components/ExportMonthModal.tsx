@@ -31,13 +31,13 @@ export default function ExportMonthModal({ input, meId, onClose }: { input: Mont
         <Option
           icon="📊"
           title="Excel del mes"
-          detail="Calendario del mes, resumen por persona (fechas, días, sábados, feriados, total), lista de las guardias de cada una y lista por día."
+          detail="Calendario del mes, resumen por persona (fechas, días, sábados, feriados, total), lista de las guardias de cada uno y lista por día."
           onClick={() => downloadXlsx(`guardias-r1-${slug}.xlsx`, monthSheets(input))}
         />
         <Option
           icon="🗓️"
           title="Calendario del grupo (.ics)"
-          detail="Las guardias de todas en el mes, para importar en Google Calendar, Apple o Outlook."
+          detail="Las guardias de todos en el mes, para importar en Google Calendar, Apple o Outlook."
           onClick={() =>
             downloadFile(`guardias-r1-grupo-${slug}.ics`, groupIcs(valid.filter((s) => s.date.startsWith(monthKey)), nameOf), 'text/calendar')
           }

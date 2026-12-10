@@ -274,7 +274,7 @@ export default function Metricas() {
             />
             {monthsDiffer && (
               <p className="text-xs text-text-dim mt-2">
-                No todas trabajaron los mismos meses (vacaciones): lo parejo de cada una se calcula según sus meses de guardia y los findes
+                No todos trabajaron los mismos meses (vacaciones): lo parejo de cada uno se calcula según sus meses de guardia y los findes
                 que podía tener libres.
               </p>
             )}
@@ -282,7 +282,7 @@ export default function Metricas() {
 
           <Card
             title="Mes por mes"
-            subtitle="Elegí qué ver. Así se ve si va rotando (por ejemplo, que los sábados no le toquen siempre a la misma)."
+            subtitle="Elegí qué ver. Así se ve si va rotando (por ejemplo, que los sábados no le toquen siempre al mismo)."
           >
             <MonthByMonth
               active={active}
@@ -314,7 +314,7 @@ export default function Metricas() {
           <Card title="Cómo se cuenta cada cosa">
             <ul className="text-sm flex flex-col gap-1.5 list-disc pl-5">
               <li>
-                <b>Lo parejo</b>: se suma lo de todas y se reparte en partes iguales (si alguien tuvo vacaciones, según los meses que
+                <b>Lo parejo</b>: se suma lo de todos y se reparte en partes iguales (si alguien tuvo vacaciones, según los meses que
                 trabajó). “2 de más” quiere decir que le tocaron 2 más que eso.
               </li>
               <li>

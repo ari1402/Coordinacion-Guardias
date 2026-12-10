@@ -252,7 +252,7 @@ function DayModal({
   // Cualquiera del grupo: cambia quién la hace (queda "era de …" y va al historial).
   const change = (s: Shift, residentId: string) => {
     if (residentId === s.actualResidentId) return;
-    if (!confirm(`¿Cambiar la guardia del ${where}: ${name(s.actualResidentId)} → ${name(residentId)}?\n\nLo ven todas y queda en el historial.`)) return;
+    if (!confirm(`¿Cambiar la guardia del ${where}: ${name(s.actualResidentId)} → ${name(residentId)}?\n\nLo ven todos y queda en el historial.`)) return;
     run(async () => {
       await updateDoc(doc(db, 'shifts', s.id), { actualResidentId: residentId, updatedAt: now(), editedBy: me!.id });
       await logActivity({
@@ -332,7 +332,7 @@ function DayModal({
 
       <h3 className="text-xs font-medium text-text-dim uppercase tracking-wide mb-2">De guardia</h3>
       {!isAdmin && shifts.some((s) => s.status === 'programada') && (
-        <p className="text-xs text-text-dim mb-2">Podés cambiar quién la hace: se guarda para todas y queda en el historial del mes.</p>
+        <p className="text-xs text-text-dim mb-2">Podés cambiar quién la hace: se guarda para todos y queda en el historial del mes.</p>
       )}
       <ul className="flex flex-col gap-2 mb-4">
         {shifts.map((s) => (

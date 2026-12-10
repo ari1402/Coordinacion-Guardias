@@ -412,9 +412,9 @@ export default function Generador() {
                 </button>
                 {!dirty && <span className="text-xs text-text-dim">No hay cambios para guardar.</span>}
               </Step>
-              <Step n={3} title="Publicar" text="Lo ven todas. Les llega el aviso para pedirlas en HIBA 2 y confirmar si están OK.">
+              <Step n={3} title="Publicar" text="Lo ven todos. Les llega el aviso para pedirlas en HIBA 2 y confirmar si están OK.">
                 <button onClick={() => onPublish()} disabled={!!busy} className={clsx(btnPrimary, '!bg-ok')}>
-                  📣 Publicar para todas
+                  📣 Publicar para todos
                 </button>
                 <button
                   onClick={() => onPublish(true)}
@@ -755,7 +755,7 @@ function StatusPill({ source, dirty }: { source: 'borrador' | 'publicado' | 'vac
     : source === 'borrador'
       ? ['bg-accent-soft text-accent', '💾', 'Borrador guardado, sin publicar: solo lo ven las admins.']
       : source === 'publicado'
-        ? ['bg-ok-soft text-ok', '✅', 'Publicado: es lo que ven todas.']
+        ? ['bg-ok-soft text-ok', '✅', 'Publicado: es lo que ven todos.']
         : ['bg-surface-2 text-text-dim', '🗒️', 'Todavía no hay nada armado para este mes.'];
   return (
     <p className={clsx('rounded-xl px-3 py-2 text-sm font-medium', tone)}>
@@ -819,7 +819,7 @@ function RulesCard({
             r.findeLargoPorTurnos && 'finde largo libre por turnos',
             r.equidadReporte && 'reparto según el reporte',
             r.findeLibreCadaUna && 'al menos un finde libre y un jueves feliz por persona',
-            r.repartirFindeLargo && 'finde largo repartido entre todas',
+            r.repartirFindeLargo && 'finde largo repartido entre todos',
             'sin guardia el cumple ni el día anterior',
           ]
             .filter(Boolean)

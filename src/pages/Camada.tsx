@@ -62,7 +62,7 @@ function Carriles() {
       subtitle={
         isAdmin
           ? 'Tocá una celda para cambiar el carril. Vacaciones = ese mes no se le asignan guardias.'
-          : 'Rotación de cada una por mes. En Vacaciones no se asignan guardias.'
+          : 'Rotación de cada uno por mes. En Vacaciones no se asignan guardias.'
       }
     >
       <RotationTable residents={active} rotations={rotations} months={rotationMonths(rotations)} editable={isAdmin} />

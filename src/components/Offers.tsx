@@ -67,7 +67,7 @@ export default function OffersPanel() {
   return (
     <Card
       title="🤝 Guardias ofrecidas y búsquedas de cambio"
-      subtitle="Ofrecé una guardia para que otra la tome, o buscá cambio para que te propongan una de las suyas a cambio. Se puede hasta el día 20 del mes anterior a la guardia (después hay que tenerlas cargadas en HIBA 2)."
+      subtitle="Ofrecé una guardia para que otro la tome, o buscá cambio para que te propongan una de las suyas a cambio. Se puede hasta el día 20 del mes anterior a la guardia (después hay que tenerlas cargadas en HIBA 2)."
     >
       <div className="flex flex-col gap-4">
         {open.length === 0 ? (
@@ -207,7 +207,7 @@ export default function OffersPanel() {
               >
                 {kind === 'busco' ? '🔄 Buscar cambio' : '🤝 Ofrecer'}
               </button>
-              <p className="text-xs text-text-dim">Le avisa a todas con una notificación.</p>
+              <p className="text-xs text-text-dim">Le avisa a todos con una notificación.</p>
             </>
           )}
         </div>

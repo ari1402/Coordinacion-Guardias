@@ -100,7 +100,7 @@ export const PROFILES: Record<ProfileId, { label: string; description: string; w
   },
   descanso: {
     label: 'Máximo descanso',
-    description: 'Prioriza separar las guardias de cada una (más días entre guardias) y no repetir día de semana.',
+    description: 'Prioriza separar las guardias de cada uno (más días entre guardias) y no repetir día de semana.',
     weights: { ...BASE, gapNear: 500, gapSoft: 70, sameWd: 60, seguidos: 150 },
   },
 };

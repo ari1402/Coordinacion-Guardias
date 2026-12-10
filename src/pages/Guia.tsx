@@ -111,7 +111,7 @@ function GuiaTodas() {
 
       <Section icon="🩺" title="Prequi ambulatorio">
         <p>
-          En el Inicio (y en Métricas) está “Contador de prequi ambulatorio”: tocalo para abrirlo; cada una suma (+) o resta (−) los que hizo. Lo ve todo el
+          En el Inicio (y en Métricas) está “Contador de prequi ambulatorio”: tocalo para abrirlo; cada uno suma (+) o resta (−) los que hizo. Lo ve todo el
           grupo; las admins pueden corregir el de cualquiera.
         </p>
       </Section>
@@ -120,7 +120,7 @@ function GuiaTodas() {
         <ul>
           <li>Tocá un día para ver quién está, los pedidos de ese día y los eventos.</li>
           <li>
-            <b>Cambiar una guardia:</b> en una guardia programada podés elegir quién la hace. Se guarda para todas y queda en
+            <b>Cambiar una guardia:</b> en una guardia programada podés elegir quién la hace. Se guarda para todos y queda en
             “🕓 Cambios de este mes”, abajo del calendario (quién cambió qué y cuándo).
           </li>
           <li>
@@ -141,7 +141,7 @@ function GuiaTodas() {
             <Go to="/feedback">Mis guardias</Go>.
           </li>
           <li>
-            El detalle (carga y comentario) <b>solo lo ven {admins}</b>. Lo único visible para todas es si dormiste o no
+            El detalle (carga y comentario) <b>solo lo ven {admins}</b>. Lo único visible para todos es si dormiste o no
             (para contar las noches sin dormir).
           </li>
           <li>Sirve para repartir mejor: muestra qué días son más pesados.</li>
@@ -151,25 +151,25 @@ function GuiaTodas() {
       <Section icon="🔁" title="Cambios, sorteos y camada">
         <ul>
           <li>
-            <b><Go to="/cambios">Cambios</Go>:</b> registrás que le pasás una guardia a otra; ella lo confirma. Si no hay devolución
+            <b><Go to="/cambios">Cambios</Go>:</b> registrás que le pasás una guardia a otro; lo confirma. Si no hay devolución
             inmediata, queda como deuda hasta que se salde. Las métricas cuentan a quien realmente la hizo.
           </li>
           <li>
-            <b>Ofrezco mi guardia / Busco cambio</b> (en Cambios): publicás una guardia tuya y les llega un aviso a todas. Si la
-            ofrecés, otra la toma con un toque. Si buscás cambio, te proponen una de las suyas a cambio (o la toman sin cambio).
+            <b>Ofrezco mi guardia / Busco cambio</b> (en Cambios): publicás una guardia tuya y les llega un aviso a todos. Si la
+            ofrecés, otro la toma con un toque. Si buscás cambio, te proponen una de las suyas a cambio (o la toman sin cambio).
           </li>
           <li>
-            <b>Intercambio directo</b> (en Cambios): “te doy mi 5 y me quedo con tu 12”. A la otra le llega un aviso; si acepta, las
+            <b>Intercambio directo</b> (en Cambios): “te doy mi 5 y me quedo con tu 12”. Al otro le llega un aviso; si acepta, las
             dos guardias se intercambian solas y no queda deuda.
           </li>
           <li>
             Todo esto se puede hasta el <b>día 20 del mes anterior</b> a la guardia: después ya tienen que estar cargadas en HIBA 2.
           </li>
           <li>
-            <b><Go to="/sorteos">Sorteos</Go>:</b> sorteos al azar entre quienes elijas, con el resultado a la vista de todas.
+            <b><Go to="/sorteos">Sorteos</Go>:</b> sorteos al azar entre quienes elijas, con el resultado a la vista de todos.
           </li>
           <li>
-            <b><Go to="/camada">Camada</Go>:</b> tareas de la camada, eventos (AAARBA, cursos), carriles de cada una, info útil y
+            <b><Go to="/camada">Camada</Go>:</b> tareas de la camada, eventos (AAARBA, cursos), carriles de cada uno, info útil y
             links.
           </li>
         </ul>
@@ -178,11 +178,11 @@ function GuiaTodas() {
       <Section icon="📊" title="Métricas: cómo se reparte">
         <p>
           Todo es transparente: en <Go to="/metricas">Métricas</Go> y en “Tu reparto vs. el grupo” del Inicio ves cuántas guardias,
-          sábados, feriados, findes libres, etc. tiene cada una. El generador usa ese acumulado para compensar mes a mes:
+          sábados, feriados, findes libres, etc. tiene cada uno. El generador usa ese acumulado para compensar mes a mes:
         </p>
         <p>
           En <b>Métricas</b> (Reporte de reparto) elegís los meses (por ejemplo “Sin enero ni febrero” o “Enero + fiestas”, que suma solo los días de las fiestas de diciembre). La <b>planilla</b> muestra
-          guardias, viernes, sábados, domingos, feriados, preferiados y findes libres de cada una, y debajo cuánto se aleja de lo parejo
+          guardias, viernes, sábados, domingos, feriados, preferiados y findes libres de cada uno, y debajo cuánto se aleja de lo parejo
           (“2 de más”, “1 de menos”; si alguien tuvo vacaciones, se tiene en cuenta). Tocando un nombre ves sus findes uno por uno con
           el motivo, y todas sus guardias mes por mes. <b>Mes por mes</b> muestra cómo va rotando; tocando un número ves qué días fueron. Las guardias de Navidad y Año Nuevo (🎄) cuentan como feriado, no como
           viernes, sábados ni domingos; su finde es libre solo si no estuviste de guardia en ningún día de las fiestas. Lo que la app no puede saber sola (p. ej. que el finde de Navidad de alguien es su finde XL) lo cargan las admins en <b>✍️ Ajustes a mano</b>, al final de Métricas.
@@ -190,13 +190,13 @@ function GuiaTodas() {
         <ul>
           <li>Reparte parejo: guardias totales, sábados y preferiados, feriados, viernes y domingos.</li>
           <li>
-            <b>Feriados por turnos:</b> nadie hace un segundo feriado hasta que todas hayan hecho uno (24/12 y 31/12 cuentan
+            <b>Feriados por turnos:</b> nadie hace un segundo feriado hasta que todos hayan hecho uno (24/12 y 31/12 cuentan
             como feriado).
           </li>
           <li>Nadie hace guardia el día de su cumple ni el anterior, ni en el mes de vacaciones de su carril.</li>
           <li>
-            <b>Finde largo libre por turnos:</b> en cada finde largo (con la noche anterior) trabajan primero las que ya
-            tuvieron más findes largos libres (el finde XL cuenta como libre), así las que todavía no tuvieron uno lo tienen libre.
+            <b>Finde largo libre por turnos:</b> en cada finde largo (con la noche anterior) trabajan primero los que ya
+            tuvieron más findes largos libres (el finde XL cuenta como libre), así los que todavía no tuvieron uno lo tienen libre.
           </li>
           <li>Respeta la distancia mínima entre guardias.</li>
           <li>Si hacés guardia un jueves, ese finde queda libre hasta el primer día hábil.</li>
@@ -216,11 +216,11 @@ function GuiaTodas() {
           </li>
           <li>
             <b>Al menos un finde libre y un jueves feliz por persona</b> (regla del mes, prendida): nadie se queda sin ningún finde
-            libre en el mes y, si hay jueves felices (o finde XL) para todas, cada una tiene uno.
+            libre en el mes y, si hay jueves felices (o finde XL) para todos, cada uno tiene uno.
           </li>
           <li>
-            <b>Finde largo repartido entre todas</b> (regla del mes, apagada; útil en febrero con pocas personas): cada una hace al
-            menos una guardia del finde largo, nadie lo tiene libre entero y el jueves de antes no cuenta como finde XL.
+            <b>Finde largo repartido entre todos</b> (solo febrero, ya viene prendida): cada uno hace al menos una guardia del
+            finde largo, nadie lo tiene libre entero y el jueves de antes no cuenta como finde XL. No pasa a los meses siguientes.
           </li>
           <li>Siempre manda lo que pidieron, salvo que sea imposible.</li>
         </ul>
@@ -242,7 +242,7 @@ function GuiaAdmin() {
             <Go to="/admin/generador">✨ Generador</Go>: armar, editar y publicar el cronograma.
           </li>
           <li>Editar cualquier guardia publicada desde el Calendario.</li>
-          <li>Cargar pedidos en nombre de otra (o de alguien de afuera) y aceptarlos o rechazarlos.</li>
+          <li>Cargar pedidos en nombre de otro (o de alguien de afuera) y aceptarlos o rechazarlos.</li>
           <li>Editar los carriles de la camada.</li>
           <li>Todo lo que hacen queda en el Historial (quién, qué, cuándo, antes → después).</li>
         </ul>
@@ -251,7 +251,7 @@ function GuiaAdmin() {
       <Section icon="🔄" title="El ciclo de cada mes">
         <ol>
           <li>
-            <b>Día 8:</b> a todas les llega el aviso para cargar pedidos (no hay que hacer nada).
+            <b>Día 8:</b> a todos les llega el aviso para cargar pedidos (no hay que hacer nada).
           </li>
           <li>
             <b>Día 10:</b> llega el aviso de generar. En el Inicio de las admins aparece “Toca generar las guardias…”.
@@ -291,7 +291,7 @@ function GuiaAdmin() {
             </ul>
           </li>
           <li>
-            <b>Guardar borrador</b> (lo ven solo las admins) y <b>Publicar</b>. A cada una le llega el aviso para pedir en HIBA 2 y
+            <b>Guardar borrador</b> (lo ven solo las admins) y <b>Publicar</b>. A cada uno le llega el aviso para pedir en HIBA 2 y
             confirmar. Para correcciones, <b>Publicar cambios</b>: los cambios se ven en el calendario, pero no le
             llega notificación a nadie ni se les pide volver a confirmar.
           </li>
@@ -303,7 +303,7 @@ function GuiaAdmin() {
           <li>
             <b>Carga en HIBA 2</b> (Admin → Conformidad): cuando haya que cargar las guardias de un mes, tocá “Pedir que las
             carguen”. A quienes tienen guardias ese mes les llega un push y en el Inicio marcan “Ya las pedí”. Ves quién falta y
-            podés volver a avisarles solo a ellas.
+            podés volver a avisarles solo a ellos.
           </li>
         </ol>
       </Section>
@@ -360,7 +360,7 @@ export default function Guia() {
               value={tab}
               onChange={(t) => setParams(t === 'admin' ? { tab: 'admin' } : {})}
               options={[
-                { value: 'todas', label: '👥 Para todas' },
+                { value: 'todas', label: '👥 Para todos' },
                 { value: 'admin', label: '🛠️ Para admins' },
               ]}
             />
