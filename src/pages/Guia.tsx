@@ -218,6 +218,10 @@ function GuiaTodas() {
             <b>Al menos un finde libre y un jueves feliz por persona</b> (regla del mes, prendida): nadie se queda sin ningún finde
             libre en el mes y, si hay jueves felices (o finde XL) para todas, cada una tiene uno.
           </li>
+          <li>
+            <b>Finde largo repartido entre todas</b> (regla del mes, apagada; útil en febrero con pocas personas): cada una hace al
+            menos una guardia del finde largo, nadie lo tiene libre entero y el jueves de antes no cuenta como finde XL.
+          </li>
           <li>Siempre manda lo que pidieron, salvo que sea imposible.</li>
         </ul>
       </Section>

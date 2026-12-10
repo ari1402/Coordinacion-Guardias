@@ -819,6 +819,7 @@ function RulesCard({
             r.findeLargoPorTurnos && 'finde largo libre por turnos',
             r.equidadReporte && 'reparto según el reporte',
             r.findeLibreCadaUna && 'al menos un finde libre y un jueves feliz por persona',
+            r.repartirFindeLargo && 'finde largo repartido entre todas',
             'sin guardia el cumple ni el día anterior',
           ]
             .filter(Boolean)

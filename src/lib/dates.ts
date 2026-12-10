@@ -31,6 +31,7 @@ export const DEFAULT_RULES: MonthRules = {
   findeLargoPorTurnos: true,
   equidadReporte: true,
   findeLibreCadaUna: true,
+  repartirFindeLargo: false,
 };
 
 const TZ = 'America/Argentina/Buenos_Aires';

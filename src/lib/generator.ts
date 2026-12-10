@@ -84,7 +84,7 @@ const BASE: Weights = {
   felizComp: 30,
   libres: 25,
   seguidos: 50,
-  sinFindeLibre: 600,
+  sinFindeLibre: 1500,
 };
 
 export const PROFILES: Record<ProfileId, { label: string; description: string; weights: Weights }> = {
@@ -125,6 +125,8 @@ const FERIADO_ROTATION = 1_500;
  * trabajan primero las que ya tuvieron más findes largos libres (o XL).
  */
 const LARGO_ROTATION = 1_000;
+/** Con "finde largo repartido": quien no hace ninguna guardia del finde largo. */
+const REPARTIR_LARGO = 700;
 
 const TURNS = [
   { pool: 'xlPool', cat: 'xl', weight: XL_ROTATION, code: 'finde_xl_turno', label: 'finde XL' },
@@ -206,7 +208,8 @@ export type IssueCode =
   | 'finde_largo_turno'
   | 'findes_seguidos'
   | 'sin_finde_libre'
-  | 'sin_jueves_feliz';
+  | 'sin_jueves_feliz'
+  | 'finde_largo_sin_repartir';
 
 export interface Issue {
   severity: 'hard' | 'soft';
@@ -347,6 +350,8 @@ interface Problem {
   share: number[];
   /** ¿Hace guardias este mes? (no está de vacaciones todo el mes) */
   here: boolean[];
+  /** Con "finde largo repartido": los slots de cada finde largo del mes. */
+  longBlocks: { eve: string; slots: number[] }[];
   /** Findes del mes: los slots de su viernes, sábado y domingo. */
   weekends: { sat: string; slots: number[] }[];
   /** Findes que podía tener libres (antes + los de este mes si está). */
@@ -366,6 +371,16 @@ function compile(input: ScheduleInput): Problem {
   const fixedByKey = new Map((input.fixed ?? []).map((f) => [slotKey(f.date, f.slotIndex), f]));
   const holidays = new Set([...(input.holidayDates ?? []), ...days.filter((d) => d.isHoliday).map((d) => d.date)]);
   const isHoliday = (d: string) => holidays.has(d);
+
+  // ¿El día es parte de un finde largo (o su noche anterior)?
+  const inLongWeekend = (date: string) => {
+    if (!isBusinessDay(date, isHoliday)) return weekendBlock(date, isHoliday).long;
+    const next = addDaysISO(date, 1);
+    return !isBusinessDay(next, isHoliday) && weekendBlock(next, isHoliday).long;
+  };
+  // Finde largo repartido entre todas: nadie lo tiene libre entero, así que el
+  // jueves de antes no es finde XL ni libera el finde.
+  const repartir = !!rules.repartirFindeLargo;
 
   const slots: SlotMeta[] = buildSlots(days).map(({ date, slotIndex }) => {
     const d = dayByDate.get(date)!;
@@ -392,14 +407,14 @@ function compile(input: ScheduleInput): Problem {
       viernes: !fiesta && d.weekday === 4,
       domingo: !fiesta && d.weekday === 6,
       finde: !fiesta && d.weekday >= 4,
-      xl: hasTag(d, 'finde_xl'),
+      xl: !repartir && hasTag(d, 'finde_xl'),
       juevesFeliz: !fiesta && hasTag(d, 'jueves_feliz'),
       jueves: d.weekday === 3,
       fixed: fixedIdx,
       raffle: !!f?.raffleId && !f.residentId,
       fiesta,
       ...(() => {
-        const thu = rules.juevesLibraFinde ? protectingThursday(date, isHoliday) : null;
+        const thu = rules.juevesLibraFinde && !(repartir && inLongWeekend(date)) ? protectingThursday(date, isHoliday) : null;
         return { protector: thu ? diffDays(base, thu) : null, protectorDate: thu };
       })(),
     };
@@ -470,13 +485,17 @@ function compile(input: ScheduleInput): Problem {
   const xlPool = slots.map((sl, i) => (sl.xl ? pool(i) : null));
   // El turno de feriados es solo para feriados de verdad (las fiestas tienen su regla propia).
   const feriadoPool = slots.map((sl, i) => (dayByDate.get(sl.date)!.isHoliday && !sl.fiesta ? pool(i) : null));
-  // ¿El día es parte de un finde largo (o su noche anterior)?
-  const inLongWeekend = (date: string) => {
-    if (!isBusinessDay(date, isHoliday)) return weekendBlock(date, isHoliday).long;
-    const next = addDaysISO(date, 1);
-    return !isBusinessDay(next, isHoliday) && weekendBlock(next, isHoliday).long;
-  };
-  const largoPool = slots.map((sl, i) => (rules.findeLargoPorTurnos && inLongWeekend(sl.date) ? pool(i) : null));
+  const largoPool = slots.map((sl, i) => (rules.findeLargoPorTurnos && !repartir && inLongWeekend(sl.date) ? pool(i) : null));
+  // Findes largos del mes (noche anterior + días no hábiles): sus slots, para repartirlos.
+  const longBlocks = new Map<string, number[]>();
+  if (repartir) {
+    slots.forEach((sl, i) => {
+      if (!inLongWeekend(sl.date)) return;
+      const blockOf = isBusinessDay(sl.date, isHoliday) ? addDaysISO(sl.date, 1) : sl.date;
+      const k = weekendBlock(blockOf, isHoliday).eve;
+      longBlocks.set(k, [...(longBlocks.get(k) ?? []), i]);
+    });
+  }
 
   // Reporte de reparto: lo parejo según meses trabajados y findes posibles.
   const here = availableSlots.map((n) => n > 0); // no está de vacaciones todo el mes
@@ -501,6 +520,7 @@ function compile(input: ScheduleInput): Problem {
   });
 
   return {
+    longBlocks: [...longBlocks.entries()].map(([eve, idx]) => ({ eve, slots: idx })),
     here,
     share,
     weekends,
@@ -749,6 +769,24 @@ function run(p: Problem, assign: Int16Array, W: Weights, out: Collector | null):
       v += (p.prior[r][cat] + month[r][cat] - target) ** 2;
     }
     cost += W[cat] * v;
+  }
+
+  // Finde largo repartido: cada una hace al menos una guardia de cada finde largo.
+  if (p.rules.repartirFindeLargo) {
+    const present = p.here.filter(Boolean).length;
+    for (const b of p.longBlocks) {
+      if (b.slots.length < present) continue;
+      for (let r = 0; r < nR; r++) {
+        if (!p.here[r] || b.slots.some((i) => assign[i] === r)) continue;
+        cost += REPARTIR_LARGO;
+        out?.issues.push({
+          severity: 'soft',
+          code: 'finde_largo_sin_repartir',
+          residentId: p.resIds[r],
+          message: `${name(r)} no hace ninguna guardia del finde largo (desde la noche del ${shortDateLabel(b.eve)}).`,
+        });
+      }
+    }
   }
 
   // Si alcanzan los jueves felices (o finde XL) para todas, que cada una tenga uno.

@@ -86,6 +86,12 @@ export interface MonthRules {
    * si alcanzan, un jueves feliz (o finde XL).
    */
   findeLibreCadaUna: boolean;
+  /**
+   * Findes largos repartidos entre todas (p. ej. carnaval en febrero, con
+   * pocas personas): cada una hace al menos una guardia del finde largo, nadie
+   * lo tiene libre entero y el jueves de antes no es finde XL.
+   */
+  repartirFindeLargo?: boolean;
 }
 
 /**

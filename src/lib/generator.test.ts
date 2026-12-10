@@ -588,3 +588,26 @@ describe('febrero con 3 personas', () => {
     }
   });
 });
+
+describe('febrero: finde largo repartido y un jueves feliz cada una', () => {
+  const tres = residents.slice(0, 3);
+  const hol: CalendarDay[] = [
+    { id: '2027-02-08', date: '2027-02-08', isHoliday: true },
+    { id: '2027-02-09', date: '2027-02-09', isHoliday: true },
+  ];
+  const feb = resolveMonth('2027-02', hol, [{ id: '2027-02', weekdayRequirements: { mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 1, sun: 1 } }]);
+  it('cada una hace al menos una guardia de carnaval (5 al 9) y tiene un jueves feliz (11, 18 o 25)', () => {
+    const rules = { ...DEFAULT_RULES, minGapHard: 1, minGapIdeal: 3, repartirFindeLargo: true };
+    for (const seed of [1, 2, 3]) {
+      // "Máximo descanso" prioriza separar guardias y puede no lograrlo (lo avisa en Problemas a revisar).
+      for (const opt of generateOptions({ days: feb, residents: tres, requests: [], rules }, { seed, profiles: ['equidad', 'pedidos'] })) {
+        expect(opt.evaluation.issues.filter((i) => i.severity === 'hard')).toEqual([]);
+        for (const r of tres) {
+          const mine = opt.slots.filter((s) => s.residentId === r.id).map((s) => s.date);
+          expect(mine.some((d) => d >= '2027-02-05' && d <= '2027-02-09')).toBe(true);
+          expect(mine.some((d) => ['2027-02-11', '2027-02-18', '2027-02-25'].includes(d))).toBe(true);
+        }
+      }
+    }
+  });
+});
