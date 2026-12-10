@@ -111,7 +111,7 @@ function GuiaTodas() {
 
       <Section icon="🩺" title="Prequi ambulatorio">
         <p>
-          En el Inicio (y en Métricas) está el contador de prequi ambulatorio: cada una suma (+) o resta (−) los que hizo. Lo ve todo el
+          En el Inicio (y en Métricas) está “Contador de prequi ambulatorio”: tocalo para abrirlo; cada una suma (+) o resta (−) los que hizo. Lo ve todo el
           grupo; las admins pueden corregir el de cualquiera.
         </p>
       </Section>

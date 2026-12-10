@@ -5,7 +5,7 @@ import { db } from '../firebase';
 import { usePrequiCounts, useResidents } from '../hooks/data';
 import { useColors } from '../hooks/useColors';
 import { logActivity } from '../lib/activity';
-import { Card, Dot } from './ui';
+import { Dot } from './ui';
 
 /**
  * Contador de prequi ambulatorio: un número por persona, sin fechas. Cada una
@@ -38,8 +38,12 @@ export default function PrequiCard({ className }: { className?: string }) {
   }
 
   return (
-    <Card title="🩺 Prequi ambulatorio" className={className}>
-      <ul className="flex flex-col gap-1.5">
+    <details className={`group bg-surface border border-border rounded-2xl px-4 py-3 ${className ?? ''}`}>
+      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-2 text-sm font-semibold">
+        <span>Contador de prequi ambulatorio</span>
+        <span className="text-text-dim text-xs transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      <ul className="flex flex-col gap-1.5 mt-3">
         {[...active]
           .sort((a, b) => countOf(b.id) - countOf(a.id) || a.shortName.localeCompare(b.shortName))
           .map((r) => {
@@ -80,6 +84,6 @@ export default function PrequiCard({ className }: { className?: string }) {
             );
           })}
       </ul>
-    </Card>
+    </details>
   );
 }
