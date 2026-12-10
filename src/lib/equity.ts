@@ -69,6 +69,7 @@ export function computeEquityCounters(
     fiestas: 0,
     feriadosFiestas: 0,
     mesesSabadoDoble: 0,
+    sabadosSeguidos: 0,
   };
 
   const holidays = new Set([...(extraHolidays ?? []), ...days.filter((d) => d.isHoliday).map((d) => d.date)]);
@@ -92,7 +93,12 @@ export function computeEquityCounters(
     if (day.weekday <= 2) c.lunAMie++;
     if (day.weekday === 3) c.jueves++;
     if (day.weekday === 4) c.viernes++;
-    if (day.weekday === 5) c.sabados++;
+    if (day.weekday === 5) {
+      c.sabados++;
+      // El sábado anterior también (aunque sea del mes anterior).
+      const prev = addDaysISO(s.date, -7);
+      if (occupied.has(prev) && !isFiestaDay(prev, isHoliday)) c.sabadosSeguidos++;
+    }
     if (day.weekday === 6) c.domingos++;
     if (day.weekday >= 4) c.findeTotal++;
     if (hasTag(day, 'preferiado')) c.preferiados++;

@@ -199,6 +199,7 @@ function GuiaTodas() {
             tuvieron más findes largos libres (el finde XL cuenta como libre), así los que todavía no tuvieron uno lo tienen libre.
           </li>
           <li>Respeta la distancia mínima entre guardias.</li>
+          <li>Nadie hace dos sábados seguidos, tampoco el último de un mes y el primero del siguiente.</li>
           <li>Si hacés guardia un jueves, ese finde queda libre hasta el primer día hábil.</li>
           <li>
             <b>Finde XL</b> (jueves antes de un finde largo): va por turnos, al azar entre quienes todavía no tuvieron.

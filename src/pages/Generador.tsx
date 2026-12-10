@@ -29,6 +29,8 @@ import { isBirthday, isBirthdayBlocked } from '../lib/birthdays';
 import {
   addDaysISO,
   effectiveMonthConfig,
+  isFiestaDay,
+  isoWeekday,
   monthLabel,
   resolveMonth,
   shiftMonthKey,
@@ -132,8 +134,11 @@ export default function Generador() {
     );
     return Object.fromEntries(
       active.map((r) => {
-        const last = all.filter((s) => s.actualResidentId === r.id).at(-1)?.date;
-        return [r.id, priorFromCounters(counters[r.id], last)];
+        const mine = all.filter((s) => s.actualResidentId === r.id && s.status !== 'cancelada');
+        const last = mine.at(-1)?.date;
+        const isHol = (d: string) => storedDays.some((x) => x.date === d && x.isHoliday);
+        const lastSat = mine.filter((s) => isoWeekday(s.date) === 5 && !isFiestaDay(s.date, isHol)).at(-1)?.date;
+        return [r.id, { ...priorFromCounters(counters[r.id], last), lastSatDate: lastSat }];
       }),
     );
   }, [shifts, monthKey, active, storedDays, monthConfigs, rotations, sinceEff, adjustments]);

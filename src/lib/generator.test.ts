@@ -624,3 +624,23 @@ describe('finde largo repartido: solo febrero', () => {
     expect(effectiveMonthConfig('2028-02', []).rules.repartirFindeLargo).toBe(true);
   });
 });
+
+describe('sábados seguidos', () => {
+  it('quien hizo el último sábado del mes anterior no hace el primero de este', () => {
+    // Noviembre 2026: el sábado 7 está a una semana del sábado 31/10.
+    const nov = resolveMonth('2026-11', holidays, configs);
+    const prior = Object.fromEntries(residents.map((r) => [r.id, { ...priorFromCounters(undefined), lastSatDate: r.id === 'ana' ? '2026-10-31' : undefined }]));
+    for (const seed of [1, 2, 3]) {
+      for (const opt of generateOptions({ days: nov, residents, requests: [], rules: DEFAULT_RULES, prior }, { seed })) {
+        expect(opt.slots.find((s) => s.date === '2026-11-07')!.residentId).not.toBe('ana');
+      }
+    }
+  });
+  it('con 2 R1 los sábados, quien repite no lo hace en semanas seguidas', () => {
+    const dos = resolveMonth('2026-11', holidays, [{ id: '2026-11', weekdayRequirements: { mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 2, sun: 1 } }]);
+    for (const seed of [1, 2, 3]) {
+      const [opt] = generateOptions({ days: dos, residents, requests: [], rules: DEFAULT_RULES }, { seed, profiles: ['equidad'] });
+      expect(opt.evaluation.issues.filter((i) => i.code === 'sabados_seguidos')).toEqual([]);
+    }
+  });
+});

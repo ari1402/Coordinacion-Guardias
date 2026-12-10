@@ -127,6 +127,8 @@ const FERIADO_ROTATION = 1_500;
 const LARGO_ROTATION = 1_000;
 /** Con "finde largo repartido": quien no hace ninguna guardia del finde largo. */
 const REPARTIR_LARGO = 700;
+/** Dos sábados seguidos (con una semana de diferencia), también entre fin de un mes y principio del siguiente. */
+const SAT_SEGUIDO = 900;
 
 const TURNS = [
   { pool: 'xlPool', cat: 'xl', weight: XL_ROTATION, code: 'finde_xl_turno', label: 'finde XL' },
@@ -139,6 +141,8 @@ type Cat = (typeof CATS)[number];
 /** Acumulado previo al mes que se genera (para que un mes compense al anterior). */
 export type PriorCounts = Record<Cat, number> & {
   lastShiftDate?: string;
+  /** Último sábado (común, no de fiestas) que hizo antes del mes: para no repetir sábado la semana siguiente. */
+  lastSatDate?: string;
   sinDormir?: number;
   sabSinComp?: number;
   /** Findes libres acumulados (comunes + largos) antes del mes. */
@@ -209,7 +213,8 @@ export type IssueCode =
   | 'findes_seguidos'
   | 'sin_finde_libre'
   | 'sin_jueves_feliz'
-  | 'finde_largo_sin_repartir';
+  | 'finde_largo_sin_repartir'
+  | 'sabados_seguidos';
 
 export interface Issue {
   severity: 'hard' | 'soft';
@@ -332,6 +337,8 @@ interface Problem {
   prior: PriorCounts[];
   priorLast: (number | null)[];
   priorLastThu: (number | null)[];
+  /** dayNum del último sábado que hizo antes del mes. */
+  priorLastSat: (number | null)[];
   offAt: OffEntry[][];
   onReqs: OnEntry[];
   bloqueos: GuardiaRequest[];
@@ -475,6 +482,7 @@ function compile(input: ScheduleInput): Problem {
 
   const prior = resIds.map((id) => input.prior?.[id] ?? priorFromCounters(undefined));
   const priorLast = prior.map((p) => (p.lastShiftDate ? diffDays(base, p.lastShiftDate) : null));
+  const priorLastSat = prior.map((p) => (p.lastSatDate ? diffDays(base, p.lastSatDate) : null));
   const priorLastThu = prior.map((p) =>
     p.lastShiftDate && isoWeekday(p.lastShiftDate) === 3 ? diffDays(base, p.lastShiftDate) : null,
   );
@@ -520,6 +528,7 @@ function compile(input: ScheduleInput): Problem {
   });
 
   return {
+    priorLastSat,
     longBlocks: [...longBlocks.entries()].map(([eve, idx]) => ({ eve, slots: idx })),
     here,
     share,
@@ -571,6 +580,7 @@ function run(p: Problem, assign: Int16Array, W: Weights, out: Collector | null):
   const wd = new Uint16Array(nR * 7);
   const last = [...p.priorLast];
   const lastThu = [...p.priorLastThu];
+  const lastSat = [...p.priorLastSat];
   let cost = 0;
 
   const name = (r: number) => p.names[r];
@@ -650,7 +660,21 @@ function run(p: Problem, assign: Int16Array, W: Weights, out: Collector | null):
     if (m.juevesFeliz) c.jueves++;
     if (m.juevesFeliz || m.xl) juevesBueno[r] = 1;
     if (!m.fiesta) {
-      if (m.weekday === 5) sabado[r] = 1;
+      if (m.weekday === 5) {
+        sabado[r] = 1;
+        // Dos sábados seguidos (también el último del mes anterior y el primero de este).
+        if (p.rules.avoidDoubleSatPref && lastSat[r] !== null && m.dayNum - lastSat[r]! === 7) {
+          cost += SAT_SEGUIDO;
+          out?.issues.push({
+            severity: 'soft',
+            code: 'sabados_seguidos',
+            slotKey: m.key,
+            residentId: p.resIds[r],
+            message: `${shortDateLabel(m.date)}: ${name(r)} hizo el sábado anterior también.`,
+          });
+        }
+        lastSat[r] = m.dayNum;
+      }
       wd[r * 7 + m.weekday]++;
     }
 

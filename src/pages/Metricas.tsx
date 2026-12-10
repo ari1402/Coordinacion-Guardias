@@ -970,6 +970,11 @@ function ExtraTable({
       show: (c) => String(c.descansosCortos),
     },
     {
+      label: 'Sábados seguidos',
+      title: 'Veces que hizo un sábado y también el de la semana anterior (aunque sea del mes anterior)',
+      show: (c) => String(c.sabadosSeguidos),
+    },
+    {
       label: 'Meses con 2 sábados',
       title: 'Meses en que repitió sábado (pasa cuando no alcanzan los sábados, p. ej. con 2 R1 por guardia): tiene que ir rotando',
       show: (c) => String(c.mesesSabadoDoble),

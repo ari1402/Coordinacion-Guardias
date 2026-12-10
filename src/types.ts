@@ -593,6 +593,8 @@ export interface EquityCounters {
   fiestas: number;
   /** De los feriados, cuántos son de las fiestas (todos los días de las fiestas cuentan como feriado). */
   feriadosFiestas: number;
-  /** Meses en que le tocaron 2 o más sábados (cuando no alcanza para que cada una tenga uno). */
+  /** Meses en que le tocaron 2 o más sábados (cuando no alcanza para que cada uno tenga uno). */
   mesesSabadoDoble: number;
+  /** Sábados (comunes) que hizo con una semana de diferencia del anterior. */
+  sabadosSeguidos: number;
 }
