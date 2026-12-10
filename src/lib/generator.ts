@@ -205,7 +205,8 @@ export type IssueCode =
   | 'feriado_turno'
   | 'finde_largo_turno'
   | 'findes_seguidos'
-  | 'sin_finde_libre';
+  | 'sin_finde_libre'
+  | 'sin_jueves_feliz';
 
 export interface Issue {
   severity: 'hard' | 'soft';
@@ -748,6 +749,24 @@ function run(p: Problem, assign: Int16Array, W: Weights, out: Collector | null):
       v += (p.prior[r][cat] + month[r][cat] - target) ** 2;
     }
     cost += W[cat] * v;
+  }
+
+  // Si alcanzan los jueves felices (o finde XL) para todas, que cada una tenga uno.
+  if (p.rules.findeLibreCadaUna) {
+    const thursdays = new Set(p.slots.filter((s) => s.juevesFeliz || s.xl).map((s) => s.date)).size;
+    const present = p.here.filter(Boolean).length;
+    if (thursdays >= present) {
+      for (let r = 0; r < nR; r++) {
+        if (!p.here[r] || juevesBueno[r]) continue;
+        cost += W.sinFindeLibre / 2;
+        out?.issues.push({
+          severity: 'soft',
+          code: 'sin_jueves_feliz',
+          residentId: p.resIds[r],
+          message: `${name(r)} no tiene ningún jueves feliz (ni finde XL) en el mes.`,
+        });
+      }
+    }
   }
 
   // Que cada una tenga al menos un finde libre en el mes.

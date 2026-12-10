@@ -40,7 +40,7 @@ const RULE_LABELS: Record<string, string> = {
   juevesLibraFinde: 'Jueves libera el finde',
   findeLargoPorTurnos: 'Finde largo libre por turnos',
   equidadReporte: 'Repartir según el reporte de reparto',
-  findeLibreCadaUna: 'Al menos un finde libre por persona',
+  findeLibreCadaUna: 'Al menos un finde libre y un jueves feliz por persona',
 };
 
 export default function Admin() {
@@ -189,7 +189,10 @@ function RulesForm({ month, configs }: { month: string; configs: MonthConfig[] }
           {toggle('sabadoComunConJueves', 'Quien tenga un sábado, que tenga un jueves feliz')}
           {toggle('juevesLibraFinde', 'Guardia de jueves → ese finde libre hasta el primer día hábil')}
           {toggle('findeLargoPorTurnos', 'Finde largo libre por turnos: primero lo tiene libre quien todavía no tuvo')}
-          {toggle('findeLibreCadaUna', 'Que cada una tenga al menos un finde libre en el mes (viernes, sábado y domingo sin guardia)')}
+          {toggle(
+            'findeLibreCadaUna',
+            'Que cada una tenga al menos un finde libre en el mes y, si alcanzan, un jueves feliz (o finde XL)',
+          )}
           {toggle(
             'equidadReporte',
             'Repartir según el reporte de reparto: parejo teniendo en cuenta vacaciones, findes libres parejos, sin findes seguidos y rotando quién repite sábado (apagado = generador anterior)',

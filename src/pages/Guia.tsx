@@ -215,7 +215,8 @@ function GuiaTodas() {
             generador anterior. En el Generador elegís también desde qué mes compensa lo acumulado.
           </li>
           <li>
-            <b>Al menos un finde libre por persona</b> (regla del mes, prendida): nadie se queda sin ningún finde libre en el mes.
+            <b>Al menos un finde libre y un jueves feliz por persona</b> (regla del mes, prendida): nadie se queda sin ningún finde
+            libre en el mes y, si hay jueves felices (o finde XL) para todas, cada una tiene uno.
           </li>
           <li>Siempre manda lo que pidieron, salvo que sea imposible.</li>
         </ul>

@@ -575,6 +575,12 @@ describe('febrero con 3 personas', () => {
         const sats = opt.slots.filter((s) => s.residentId === r.id && new Date(`${s.date}T12:00:00Z`).getUTCDay() === 6);
         expect(sats.length).toBeLessThanOrEqual(2);
       }
+      // Cada una tiene un jueves feliz o el finde XL (jue 4, antes de carnaval).
+      expect(opt.evaluation.issues.filter((i) => i.code === 'sin_jueves_feliz')).toEqual([]);
+      for (const r of tres) {
+        const thu = opt.slots.filter((s) => s.residentId === r.id && ['2027-02-04', '2027-02-11', '2027-02-18', '2027-02-25'].includes(s.date));
+        expect(thu.length).toBeGreaterThanOrEqual(1);
+      }
       // Carnaval: noche del vie 5 al mar 9. Alguien lo tiene libre entero.
       const carnaval = ['2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09'];
       const free = tres.filter((r) => !opt.slots.some((s) => s.residentId === r.id && carnaval.includes(s.date)));

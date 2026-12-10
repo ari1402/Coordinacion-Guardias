@@ -818,7 +818,7 @@ function RulesCard({
             r.juevesLibraFinde && 'jueves → finde libre hasta el día hábil',
             r.findeLargoPorTurnos && 'finde largo libre por turnos',
             r.equidadReporte && 'reparto según el reporte',
-            r.findeLibreCadaUna && 'al menos un finde libre por persona',
+            r.findeLibreCadaUna && 'al menos un finde libre y un jueves feliz por persona',
             'sin guardia el cumple ni el día anterior',
           ]
             .filter(Boolean)
