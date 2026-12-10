@@ -47,6 +47,11 @@ export default function Admin() {
   const adminNames = useAdminNames();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'reglas';
+  // El mes elegido en "Reglas del mes" vive en la URL (?mes=), así el botón
+  // del Generador abre ese mismo mes.
+  const month = params.get('mes') ?? shiftMonthKey(currentMonthKey(), 1);
+  const setMonth = (m: string) => setParams({ tab: 'reglas', mes: m });
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -56,7 +61,7 @@ export default function Admin() {
           <>
             <Segmented<Tab>
               value={tab}
-              onChange={(t) => setParams({ tab: t })}
+              onChange={(t) => setParams(t === 'reglas' ? { tab: t, mes: month } : { tab: t })}
               options={[
                 { value: 'reglas', label: '📐 Reglas del mes' },
                 { value: 'residentes', label: '👥 Residentes' },
@@ -66,13 +71,13 @@ export default function Admin() {
               ]}
             />
             <ExportAllButton />
-            <Link to="/admin/generador" className={btnPrimary}>
+            <Link to={`/admin/generador?mes=${month}`} className={btnPrimary}>
               ✨ Generador
             </Link>
           </>
         }
       />
-      {tab === 'reglas' && <Reglas initialMonth={params.get('mes') ?? shiftMonthKey(currentMonthKey(), 1)} />}
+      {tab === 'reglas' && <Reglas month={month} setMonth={setMonth} />}
       {tab === 'residentes' && <Residentes />}
       {tab === 'conformidad' && <Conformidad />}
       {tab === 'feedback' && <FeedbackAdmin />}
@@ -83,15 +88,14 @@ export default function Admin() {
 
 // ---------------------------------------------------------------- Reglas
 
-function Reglas({ initialMonth }: { initialMonth: string }) {
-  const [month, setMonth] = useState(initialMonth);
+function Reglas({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const { storedDays, monthConfigs, loading } = useCalendarData();
   if (loading) return <Empty>Cargando…</Empty>;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3 flex-wrap">
         <MonthNav monthKey={month} prev={() => setMonth(shiftMonthKey(month, -1))} next={() => setMonth(shiftMonthKey(month, 1))} />
-        <Link to="/admin/generador" className="text-sm text-accent underline">
+        <Link to={`/admin/generador?mes=${month}`} className="text-sm text-accent underline">
           Ir a generar {monthLabel(month)} →
         </Link>
       </div>
