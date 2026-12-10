@@ -127,6 +127,12 @@ export function useDrafts(enabled: boolean) {
   return { drafts: enabled ? data : [], loading: enabled && loading, error };
 }
 
+/** Contador de prequi ambulatorio (doc id = residente). */
+export function usePrequiCounts() {
+  const { data } = useCollection<{ id: string; count: number; updatedBy: string; updatedAt: string }>('prequiCounts', []);
+  return data;
+}
+
 /** Ajustes a mano de las métricas (los ve todo el grupo). */
 export function useMetricAdjustments() {
   const { data } = useCollection<MetricAdjustment>('metricAdjustments', [orderBy('month')]);

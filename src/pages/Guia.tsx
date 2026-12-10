@@ -109,6 +109,13 @@ function GuiaTodas() {
         </p>
       </Section>
 
+      <Section icon="🩺" title="Prequi ambulatorio">
+        <p>
+          En el Inicio (y en Métricas) está el contador de prequi ambulatorio: cada una suma (+) o resta (−) los que hizo. Lo ve todo el
+          grupo; las admins pueden corregir el de cualquiera.
+        </p>
+      </Section>
+
       <Section icon="📅" title="Calendario y exportar">
         <ul>
           <li>Tocá un día para ver quién está, los pedidos de ese día y los eventos.</li>

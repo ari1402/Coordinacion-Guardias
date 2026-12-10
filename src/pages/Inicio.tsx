@@ -1,3 +1,4 @@
+import PrequiCard from '../components/Prequi';
 import clsx from 'clsx';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -292,6 +293,7 @@ export default function Inicio() {
 
 
       <div className="grid gap-4 lg:grid-cols-3">
+        <PrequiCard />
         <Card
           title="🗺️ Tu carril"
           action={

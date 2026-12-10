@@ -81,6 +81,18 @@ service cloud.firestore {
         && request.resource.data.text is string && request.resource.data.text.size() <= 5000;
     }
 
+    // Contador de prequi ambulatorio (doc id = residente): cada una el suyo,
+    // las admins cualquiera. Lo ve todo el grupo.
+    match /prequiCounts/{uid} {
+      allow read: if isResident();
+      allow create, update: if (isSelf(uid) || isAdmin())
+        && request.resource.data.keys().hasOnly(['id', 'count', 'updatedBy', 'updatedAt'])
+        && request.resource.data.id == uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.count is int && request.resource.data.count >= 0 && request.resource.data.count <= 1000;
+      allow delete: if isAdmin();
+    }
+
     // Ajustes a mano de las métricas: los cargan y borran las admins, los ve el grupo.
     match /metricAdjustments/{id} {
       allow read: if isResident();

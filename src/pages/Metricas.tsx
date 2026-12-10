@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { addDoc, collection, deleteDoc, doc } from 'firebase/firestore';
 import { Fragment, useMemo, useState } from 'react';
+import PrequiCard from '../components/Prequi';
 import { Card, Dot, PageHeader, btnPrimary, inputCls } from '../components/ui';
 import { useAuthContext } from '../context/AuthContext';
 import { db } from '../firebase';
@@ -302,6 +303,8 @@ export default function Metricas() {
           </Card>
 
           <Adjustments active={active} adjustments={adjustments} months={months} color={color} />
+
+          <PrequiCard />
 
           <details className="bg-surface border border-border rounded-2xl p-4">
             <summary className="cursor-pointer text-sm font-semibold">Más métricas</summary>

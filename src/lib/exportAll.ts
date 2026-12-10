@@ -26,6 +26,7 @@ const COLLECTIONS: [string, string][] = [
   ['monthConfigs', 'Config de meses'],
   ['scheduleDrafts', 'Borradores'],
   ['metricAdjustments', 'Ajustes de métricas'],
+  ['prequiCounts', 'Prequi ambulatorio'],
   ['tasks', 'Tareas'],
   ['notes', 'Notas'],
   ['links', 'Links'],
