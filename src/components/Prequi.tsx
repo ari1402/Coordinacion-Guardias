@@ -38,7 +38,7 @@ export default function PrequiCard({ className }: { className?: string }) {
   }
 
   return (
-    <Card title="🩺 Prequi ambulatorio" subtitle="Cuántos hizo cada una. Sumá o restá los tuyos." className={className}>
+    <Card title="🩺 Prequi ambulatorio" className={className}>
       <ul className="flex flex-col gap-1.5">
         {[...active]
           .sort((a, b) => countOf(b.id) - countOf(a.id) || a.shortName.localeCompare(b.shortName))
